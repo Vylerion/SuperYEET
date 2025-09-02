@@ -1,0 +1,54 @@
+'use client';
+
+import type { FC } from 'react';
+import { useState } from 'react';
+import Viewer from '@/components/Viewer';
+import ControlsPanel from '@/components/ControlsPanel';
+import InfoPanel from '@/components/InfoPanel';
+import type { PhysicsEngine, PhysicsParams, SelectedPart } from '@/types';
+
+const ModelPhys: FC = () => {
+  const [glbFile, setGlbFile] = useState<File | null>(null);
+  const [selectedPart, setSelectedPart] = useState<SelectedPart | null>(null);
+  const [physicsEngine, setPhysicsEngine] = useState<PhysicsEngine>('ammo');
+  const [physxAvailable, setPhysxAvailable] = useState(false);
+  const [physicsParams, setPhysicsParams] = useState<PhysicsParams>({
+    mass: 1,
+    power: 10,
+    suspension: 0.5,
+    softness: 0.5,
+  });
+
+  return (
+    <div className="flex h-screen w-screen bg-background text-foreground font-body overflow-hidden">
+      <header className="absolute top-0 left-0 right-0 z-20 flex items-center justify-center p-4">
+        <h1 className="text-2xl font-bold font-headline text-primary">ModelPhys</h1>
+      </header>
+      
+      <InfoPanel 
+        onFileChange={setGlbFile} 
+        selectedPart={selectedPart} 
+      />
+      
+      <main className="flex-1 h-full relative">
+        <Viewer
+          file={glbFile}
+          physicsEngine={physicsEngine}
+          physicsParams={physicsParams}
+          onPartSelect={setSelectedPart}
+          onPhysxReady={() => setPhysxAvailable(true)}
+        />
+      </main>
+
+      <ControlsPanel
+        params={physicsParams}
+        onParamsChange={setPhysicsParams}
+        physicsEngine={physicsEngine}
+        onEngineChange={setPhysicsEngine}
+        physxAvailable={physxAvailable}
+      />
+    </div>
+  );
+};
+
+export default ModelPhys;

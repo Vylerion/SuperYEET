@@ -1,5 +1,80 @@
-# Firebase Studio
+# ModelPhys
 
-This is a NextJS starter in Firebase Studio.
+ModelPhys is a web-based 3D model inspector and physics prototyping tool. It allows users to load `.glb` models, inspect their mesh parts, and apply physics simulations using either Ammo.js or a custom-built PhysX WASM module.
 
-To get started, take a look at src/app/page.tsx.
+## Core Features
+
+-   **GLB Model Loading**: Load and view `.glb` files from your local machine.
+-   **Interactive Viewport**: Orbit, pan, and zoom around your model.
+-   **Mesh Part Interaction**:
+    -   Hover over parts to highlight them.
+    -   Click on parts to view their name and basic properties.
+-   **Physics Simulation**:
+    -   Automatic detection of named parts (e.g., `wheel`, `door`, `soft_*`).
+    -   Rigid body physics applied to standard parts.
+    -   Soft body physics simulation for parts prefixed with `soft_*`.
+-   **Live Controls**: Adjust physics parameters like mass, power, and stiffness in real-time.
+-   **Dual Physics Engines**: Supports both Ammo.js (as a fallback) and a high-performance NVIDIA PhysX WASM module.
+
+## Running Locally
+
+To run the application on your local machine, follow these steps.
+
+### 1. Prerequisites
+
+-   [Node.js](https://nodejs.org/) (version 18 or later recommended)
+-   [npm](https://www.npmjs.com/) (usually included with Node.js)
+
+### 2. Installation
+
+Clone the repository and install the required dependencies:
+
+```bash
+git clone <repository-url>
+cd modelphys
+npm install
+```
+
+### 3. Provide Physics Libraries
+
+This project uses WASM-based physics engines which need to be available in the `public` directory.
+
+#### Ammo.js (Required)
+
+The Ammo.js library files are required for the application to function.
+
+1.  Download `ammo.wasm.js` and `ammo.wasm.wasm` from a reliable source. A good option is the official [Three.js examples repository](https://github.com/mrdoob/three.js/tree/dev/examples/jsm/libs/ammo.js).
+2.  Create a directory `public/ammo`.
+3.  Place both `ammo.wasm.js` and `ammo.wasm.wasm` inside `public/ammo`.
+
+**Note**: This repository includes `ammo.wasm.js`, but you must provide the binary `ammo.wasm.wasm` yourself as it cannot be included here. The JS file will fail to load without it.
+
+#### PhysX (Optional)
+
+To enable the PhysX engine, you must compile it to WebAssembly yourself. Detailed instructions, source code wrappers, and build scripts are provided in the `docs/physx-wasm` directory.
+
+-   See `docs/physx-wasm/README.md` for the full guide.
+
+Once built, copy the output files (`physx-wasm.js` and `physx-wasm.wasm`) to a `public/physx` directory.
+
+### 4. Run the Development Server
+
+Start the Next.js development server:
+
+```bash
+npm run dev
+```
+
+The application will be available at [http://localhost:9002](http://localhost:9002).
+
+## Acceptance Tests
+
+1.  **App Loads**: The application loads with three main panels: Info, Viewer, and Controls.
+2.  **File Picker**: Clicking "Choose File" opens a file dialog.
+3.  **Model Loading**: Selecting a valid `.glb` file loads the model into the 3D viewer.
+4.  **Hover Highlight**: Moving the mouse over a mesh part in the viewer highlights it with an orange glow.
+5.  **Click Info**: Clicking a highlighted part displays its name and properties in the "Part Information" card.
+6.  **Physics Initialization**: A ground plane is visible, and the loaded model falls onto it.
+7.  **Controls Update**: Moving the "Mass" slider affects how the object behaves in the simulation (e.g., a higher mass makes it harder to push).
+8.  **PhysX Fallback**: If PhysX is not built and provided in `public/physx`, the engine switch is hidden, and the app runs on Ammo.js.
+9.  **(Optional) PhysX Toggle**: If PhysX is available, a toggle switch appears in the Controls panel, allowing the user to switch between Ammo.js and PhysX.

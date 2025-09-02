@@ -1,3 +1,5 @@
+import ModelPhys from '@/components/ModelPhys';
+
 export default function Home() {
-  return <></>;
+  return <ModelPhys />;
 }
