@@ -16,6 +16,22 @@ ModelPhys is a web-based 3D model inspector and physics prototyping tool. It all
 -   **Live Controls**: Adjust physics parameters like mass, power, and stiffness in real-time.
 -   **Dual Physics Engines**: Supports both Ammo.js (as a fallback) and a high-performance NVIDIA PhysX WASM module.
 
+## Model Preparation
+
+To get the most out of ModelPhys, your `.glb` models should follow a few naming conventions for their internal meshes. The application uses these names to automatically apply the correct physics properties.
+
+### Vehicle Physics (Ammo.js Only)
+
+For the vehicle simulation to work, the application needs to identify the main body and the wheels of the car. Name your meshes accordingly:
+
+-   **Chassis**: The main body of the vehicle should contain `chassis` or `body` in its name (e.g., `car_chassis`, `truck_body`). The first mesh found with this name will be treated as the main vehicle body.
+-   **Wheels**: Any mesh with `wheel` in its name will be treated as a wheel (e.g., `wheel_front_left`, `rear_wheel_right`). The application will automatically detect their positions relative to the chassis and set up the suspension and drive system.
+
+### Other Physics Types
+
+-   **Soft Bodies (Ammo.js only)**: To create a soft body (a deformable object), prefix the mesh name with `soft_`. For example, a mesh named `soft_cushion` will be simulated as a soft body that responds to the "Soft Body Hardness" slider.
+-   **Rigid Bodies**: Any other mesh in your model that isn't part of a vehicle will be treated as a standard rigid body. It will collide with other objects and fall according to gravity.
+
 ## Running Locally
 
 To run the application on your local machine, follow these steps.
