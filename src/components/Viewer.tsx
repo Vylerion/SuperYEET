@@ -9,7 +9,7 @@ import { useAmmo } from '@/hooks/useAmmo';
 import { usePhysX } from '@/hooks/usePhysX';
 import { useVehicle } from '@/hooks/useVehicle';
 import { useConstraints } from '@/hooks/useConstraints';
-import type { PhysicsEngine, PhysicsParams, SelectedPart, VehicleControls, CameraMode } from '@/types';
+import type { PhysicsEngine, PhysicsParams, SelectedPart, VehicleControls } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
 
 interface ViewerProps {
@@ -20,7 +20,6 @@ interface ViewerProps {
   onPartSelect: (part: SelectedPart | null) => void;
   onPhysxReady: () => void;
   onVehicleLoad: (isLoaded: boolean) => void;
-  cameraMode: CameraMode;
 }
 
 interface CaliperInfo {
@@ -30,7 +29,7 @@ interface CaliperInfo {
     isFront: boolean;
 }
 
-const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleControls, onPartSelect, onPhysxReady, onVehicleLoad, cameraMode }) => {
+const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleControls, onPartSelect, onPhysxReady, onVehicleLoad }) => {
   const mountRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
   
@@ -57,7 +56,7 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
   const calipersRef = useRef<CaliperInfo[]>([]);
 
 
-  const { vehicle, vehicleReady, createVehicle, updateVehicle, steeringValue } = useVehicle(ammo, engineDamaged);
+  const { vehicle, vehicleReady, createVehicle, updateVehicle } = useVehicle(ammo, engineDamaged);
   const { createBreakableConstraint } = useConstraints(ammo);
 
   // Notify parent component if PhysX is available
@@ -268,30 +267,11 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
       
       const chassis = rigidBodiesRef.current.find(b => b.userData.isChassis);
       if(cameraRef.current && controlsRef.current && vehicleReady && chassis) {
-          controlsRef.current.enabled = cameraMode !== 'first-person';
-
-          if (cameraMode === 'chase') {
-            const offset = new THREE.Vector3(0, 2.5, 7);
-            offset.applyQuaternion(chassis.quaternion);
-            offset.add(chassis.position);
-            cameraRef.current.position.lerp(offset, 0.1);
-            controlsRef.current.target.lerp(chassis.position, 0.1);
-          } else if (cameraMode === 'first-person') {
-            // Position camera inside the car
-            const cameraOffset = new THREE.Vector3(0, 1.2, 0.5); // Adjust x for left/right, y for height, z for forward
-            cameraOffset.applyQuaternion(chassis.quaternion);
-            cameraOffset.add(chassis.position);
-            cameraRef.current.position.copy(cameraOffset);
-
-            // Point camera forward, with a bit of steering influence
-            const lookAtOffset = new THREE.Vector3(steeringValue * -2, 1.2, 5); // Look ahead, and slightly into the turn
-            lookAtOffset.applyQuaternion(chassis.quaternion);
-            lookAtOffset.add(chassis.position);
-            cameraRef.current.lookAt(lookAtOffset);
-            controlsRef.current.target.copy(lookAtOffset);
-          }
-      } else if (controlsRef.current) {
-        controlsRef.current.enabled = true;
+        const offset = new THREE.Vector3(0, 2.5, 7);
+        offset.applyQuaternion(chassis.quaternion);
+        offset.add(chassis.position);
+        cameraRef.current.position.lerp(offset, 0.1);
+        controlsRef.current.target.lerp(chassis.position, 0.1);
       }
 
       controlsRef.current.update();
@@ -309,7 +289,7 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
         physicsWorldRef.current = null;
       }
     };
-  }, [vehicleReady, cameraMode, steeringValue]);
+  }, [vehicleReady]);
 
   // Setup physics world based on selected engine
   useEffect(() => {
@@ -643,9 +623,6 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
     if (!currentMount || !model || !cameraRef.current) return;
 
     const onPointerMove = (event: PointerEvent) => {
-      // Don't highlight when in first person
-      if (cameraMode === 'first-person') return;
-
       const rect = currentMount.getBoundingClientRect();
       pointerRef.current.x = ((event.clientX - rect.left) / currentMount.clientWidth) * 2 - 1;
       pointerRef.current.y = - ((event.clientY - rect.top) / currentMount.clientHeight) * 2 + 1;
@@ -709,7 +686,7 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
          (highlightedObjRef.current.object.material as THREE.MeshStandardMaterial).emissive.setHex(highlightedObjRef.current.originalEmissive);
       }
     };
-  }, [model, onPartSelect, physicsEngine, physicsParams.mass, vehicle, vehicleReady, ammo, cameraMode]);
+  }, [model, onPartSelect, physicsEngine, physicsParams.mass, vehicle, vehicleReady, ammo]);
   
   const engineInitializing = (physicsEngine === 'ammo' && !ammo) || (physicsEngine === 'physx' && physxIsAvailable === null);
   const showOverlay = loading || (file && engineInitializing);

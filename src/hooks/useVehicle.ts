@@ -152,5 +152,5 @@ export function useVehicle(ammo: any, engineDamaged: boolean) {
     }
   }, [vehicle, vehicleReady, steeringValue, engineDamaged]);
   
-  return { vehicle, vehicleReady, createVehicle, updateVehicle, steeringValue };
+  return { vehicle, vehicleReady, createVehicle, updateVehicle };
 }
