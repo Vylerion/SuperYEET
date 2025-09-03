@@ -20,6 +20,10 @@ const ModelPhys: FC = () => {
     grip: 'standard',
   });
 
+  const handleParamsChange = (newParams: Partial<PhysicsParams>) => {
+    setPhysicsParams(prevParams => ({ ...prevParams, ...newParams }));
+  };
+
   return (
     <div className="flex h-screen w-screen bg-background text-foreground font-body overflow-hidden">
       <header className="absolute top-0 left-0 right-0 z-20 flex items-center justify-center p-4">
@@ -43,7 +47,7 @@ const ModelPhys: FC = () => {
 
       <ControlsPanel
         params={physicsParams}
-        onParamsChange={setPhysicsParams}
+        onParamsChange={handleParamsChange}
         physicsEngine={physicsEngine}
         onEngineChange={setPhysicsEngine}
         physxAvailable={physxAvailable}
