@@ -22,7 +22,6 @@ const ModelPhys: FC = () => {
   const [physicsEngine, setPhysicsEngine] = useState<PhysicsEngine>('ammo');
   const [physxAvailable, setPhysxAvailable] = useState(false);
   const [isVehicleLoaded, setIsVehicleLoaded] = useState(false);
-  const [isMapLoaded, setIsMapLoaded] = useState(false);
   const { toast } = useToast();
 
   const [physicsParams, setPhysicsParams] = useState<PhysicsParams>({
@@ -66,10 +65,6 @@ const ModelPhys: FC = () => {
   const handleFileChange = (file: File, type: 'map' | 'vehicle') => {
     if (type === 'map') {
       setMapFile(file);
-      setIsMapLoaded(true);
-      // Reset vehicle when new map is loaded
-      setVehicleFile(null);
-      setIsVehicleLoaded(false);
     } else {
       setVehicleFile(file);
     }
@@ -103,7 +98,6 @@ const ModelPhys: FC = () => {
         <InfoPanel 
           onFileChange={handleFileChange} 
           selectedPart={selectedPart} 
-          isMapLoaded={isMapLoaded}
           layout={layout}
         />
       )}
@@ -134,7 +128,6 @@ const ModelPhys: FC = () => {
             <InfoPanel 
               onFileChange={handleFileChange} 
               selectedPart={selectedPart} 
-              isMapLoaded={isMapLoaded}
               layout={layout}
             />
         )}

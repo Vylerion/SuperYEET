@@ -11,7 +11,7 @@ import { useVehicle } from '@/hooks/useVehicle';
 import { useConstraints } from '@/hooks/useConstraints';
 import type { PhysicsEngine, PhysicsParams, SelectedPart, VehicleControls } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
-import { AlertCircle, Map } from 'lucide-react';
+import { AlertCircle, Upload } from 'lucide-react';
 
 interface ViewerProps {
   mapFile: File | null;
@@ -42,7 +42,6 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
   const [loading, setLoading] = useState<{map: boolean, vehicle: boolean}>({map: false, vehicle: false});
   const [mapModel, setMapModel] = useState<THREE.Group | null>(null);
   const [vehicleModel, setVehicleModel] = useState<THREE.Group | null>(null);
-  const [engineDamaged, setEngineDamaged] = useState(false);
 
   const sceneRef = useRef<THREE.Scene>();
   const rendererRef = useRef<THREE.WebGLRenderer>();
@@ -56,7 +55,6 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
   const rigidBodiesRef = useRef<THREE.Mesh[]>([]);
   const clockRef = useRef(new THREE.Clock());
   
-  const engineStateRef = useRef<{ mesh: THREE.Mesh; initialRelativePos: THREE.Vector3; damaged: boolean } | null>(null);
   const calipersRef = useRef<CaliperInfo[]>([]);
 
 
@@ -85,9 +83,9 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
   // Update vehicle physics based on params
   useEffect(() => {
       if (vehicleReady && vehicle && updateVehicle) {
-          updateVehicle(physicsParams, vehicleControls, engineDamaged);
+          updateVehicle(physicsParams, vehicleControls);
       }
-  }, [physicsParams, vehicleControls, vehicleReady, vehicle, updateVehicle, engineDamaged])
+  }, [physicsParams, vehicleControls, vehicleReady, vehicle, updateVehicle])
 
   // Initialize Three.js scene, camera, renderer, and controls
   useEffect(() => {
@@ -150,32 +148,6 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
       if (physicsWorldRef.current && (ammo || physx)) {
          if (physicsEngine === 'ammo' && ammo) {
             physicsWorldRef.current.stepSimulation(deltaTime, 10);
-
-            // Check for engine damage
-            if (engineStateRef.current && !engineStateRef.current.damaged) {
-                const chassis = rigidBodiesRef.current.find(b => b.userData.isChassis);
-                const engine = engineStateRef.current.mesh;
-                if(chassis && engine.userData.physicsBody) {
-                    const engineBody = engine.userData.physicsBody;
-                    const motionState = engineBody.getMotionState();
-                    if (motionState) {
-                      const transform = new ammo.btTransform();
-                      motionState.getWorldTransform(transform);
-                      const engineWorldPos = transform.getOrigin();
-
-                      const chassisInverse = new THREE.Matrix4().copy(chassis.matrixWorld).invert();
-                      const currentRelativePos = new THREE.Vector3(engineWorldPos.x(), engineWorldPos.y(), engineWorldPos.z()).applyMatrix4(chassisInverse);
-                      
-                      const distance = currentRelativePos.distanceTo(engineStateRef.current.initialRelativePos);
-                      
-                      if(distance > 0.1) {
-                          setEngineDamaged(true);
-                          engineStateRef.current.damaged = true;
-                          toast({ variant: 'destructive', title: 'Engine Damaged!', description: 'The vehicle has been immobilized.' });
-                      }
-                    }
-                }
-            }
 
             // If vehicle exists, update it
             if(vehicleReady && vehicle) {
@@ -297,6 +269,37 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
   // PhysX/Ammo are added as deps to re-init GL aniamtion loop
   }, [vehicleReady, ammo, physx]);
 
+  const createGroundPlane = () => {
+    const scene = sceneRef.current;
+    if (!scene) return;
+    
+    // Visual plane (optional, but good for debugging)
+    const plane = new THREE.Mesh(
+        new THREE.PlaneGeometry(1000, 1000),
+        new THREE.MeshStandardMaterial({ color: 0xcfcfcf })
+    );
+    plane.rotation.x = -Math.PI / 2;
+    plane.receiveShadow = true;
+    scene.add(plane);
+    
+    // Physics plane
+    if (physicsEngine === 'ammo' && ammo) {
+        const transform = new ammo.btTransform();
+        transform.setIdentity();
+        transform.setOrigin(new ammo.btVector3(0, 0, 0));
+        const shape = new ammo.btStaticPlaneShape(new ammo.btVector3(0, 1, 0), 0);
+        const motionState = new ammo.btDefaultMotionState(transform);
+        const body = new ammo.btRigidBody(new ammo.btRigidBodyConstructionInfo(0, motionState, shape, new ammo.btVector3(0, 0, 0)));
+        physicsWorldRef.current.addRigidBody(body);
+    } else if (physicsEngine === 'physx' && physx) {
+        physx.createRigidBody(
+            { position: { x: 0, y: 0, z: 0 }, quaternion: { x: 0, y: 0, z: 0, w: 1 } },
+            { x: 500, y: 0.1, z: 500 }, // A thin, large box for the ground
+            0 // Static object
+        );
+    }
+  };
+
   // Setup physics world based on selected engine
   useEffect(() => {
     const scene = sceneRef.current;
@@ -304,8 +307,6 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
     
     cleanupVehicle();
     onVehicleLoad(false);
-    setEngineDamaged(false);
-    engineStateRef.current = null;
     calipersRef.current = [];
 
     // Cleanup previous physics world
@@ -345,6 +346,11 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
         physicsWorldRef.current = world;
     }
 
+    // Create the ground plane as soon as the physics world is ready
+    if (physicsWorldRef.current) {
+        createGroundPlane();
+    }
+
     if (mapModel) {
       createPhysicsBodiesForModel(mapModel, 'map');
     }
@@ -361,14 +367,11 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
     if (type === 'vehicle') {
         cleanupVehicle();
         onVehicleLoad(false);
-        setEngineDamaged(false);
-        engineStateRef.current = null;
         calipersRef.current = [];
 
-        const DETACHABLE_PARTS = ['door', 'bumper', 'hood', 'glass'];
+        const DETACHABLE_PARTS = ['door', 'bumper', 'hood', 'glass', 'engine'];
 
-        const vehicleParts: { chassis?: THREE.Mesh, wheels: THREE.Mesh[], engine?: THREE.Mesh, detachable: THREE.Mesh[], calipers: THREE.Mesh[] } = { wheels: [], detachable: [], calipers: [] };
-        const otherParts: THREE.Mesh[] = [];
+        const vehicleParts: { chassis?: THREE.Mesh, wheels: THREE.Mesh[], other: THREE.Mesh[], calipers: THREE.Mesh[] } = { wheels: [], other: [], calipers: [] };
 
         targetModel.traverse((child) => {
           if ((child as THREE.Mesh).isMesh) {
@@ -381,15 +384,12 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
                 vehicleParts.calipers.push(mesh);
             } else if (name.includes('chassis') || name.includes('body')) {
                 if (!vehicleParts.chassis) vehicleParts.chassis = mesh;
-                else otherParts.push(mesh);
-            } else if (name.includes('engine')) {
-                if (!vehicleParts.engine) vehicleParts.engine = mesh;
-                else otherParts.push(mesh);
+                else vehicleParts.other.push(mesh);
             } else if (DETACHABLE_PARTS.some(partName => name.includes(partName))) {
-                vehicleParts.detachable.push(mesh);
+                vehicleParts.other.push(mesh);
             }
             else {
-                otherParts.push(mesh);
+                vehicleParts.other.push(mesh);
             }
           }
         });
@@ -398,6 +398,13 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
           const chassisBody = createVehicle(physicsWorldRef.current, vehicleParts.chassis, vehicleParts.wheels, physicsParams);
           rigidBodiesRef.current.push(vehicleParts.chassis);
           rigidBodiesRef.current.push(...vehicleParts.wheels);
+
+          // Attach other parts visually
+          if (chassisBody) {
+              vehicleParts.other.forEach(part => {
+                  (vehicleParts.chassis as THREE.Mesh).attach(part);
+              });
+          }
 
           for (const caliper of vehicleParts.calipers) {
               const caliperName = caliper.name.toLowerCase();
@@ -421,44 +428,16 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
                     const initialRelativePos = caliper.position.clone().sub(closestWheel.position);
                     calipersRef.current.push({ mesh: caliper, initialRelativePos, wheelIndex, isFront });
                   } else {
-                     otherParts.push(caliper);
+                     vehicleParts.other.push(caliper);
                   }
               } else {
-                otherParts.push(caliper);
+                vehicleParts.other.push(caliper);
               }
           }
-
-          if (vehicleParts.engine) {
-              const engineMass = 50;
-              const engineBody = createGenericPhysicsBody(vehicleParts.engine, engineMass);
-              vehicleParts.engine.userData.isEngine = true;
-              
-              if(engineBody && chassisBody){
-                createBreakableConstraint(physicsWorldRef.current, vehicleParts.engine, chassisBody, engineBody, 80);
-              }
-              
-              const chassisInverse = new THREE.Matrix4().copy(vehicleParts.chassis.matrixWorld).invert();
-              const initialRelativePos = vehicleParts.engine.position.clone().applyMatrix4(chassisInverse);
-              engineStateRef.current = { mesh: vehicleParts.engine, initialRelativePos, damaged: false };
-          }
-
-          for(const part of vehicleParts.detachable) {
-              const partMass = 20;
-              const partBody = createGenericPhysicsBody(part, partMass);
-              part.userData.isDetachable = true;
-              if(partBody && chassisBody) {
-                const impulse = part.name.toLowerCase().includes('glass') ? 15 : 40;
-                createBreakableConstraint(physicsWorldRef.current, part, chassisBody, partBody, impulse);
-              }
-          }
-
-          createGenericPhysicsBodies(otherParts, true);
 
         } else { 
-          if (vehicleParts.chassis) otherParts.push(vehicleParts.chassis);
-          if (vehicleParts.engine) otherParts.push(vehicleParts.engine);
-          otherParts.push(...vehicleParts.wheels, ...vehicleParts.detachable, ...vehicleParts.calipers);
-          createGenericPhysicsBodies(otherParts, true);
+          const allMeshes = [vehicleParts.chassis, ...vehicleParts.wheels, ...vehicleParts.other, ...vehicleParts.calipers].filter(Boolean) as THREE.Mesh[];
+          createGenericPhysicsBodies(allMeshes, true);
         }
     } else if (type === 'map') {
         const allMeshes: THREE.Mesh[] = [];
@@ -569,6 +548,11 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
               loadedModel.position.y += 1.0;
           }
 
+          if (type === 'map') {
+              if (mapModel) scene.remove(mapModel);
+              setMapModel(null);
+          }
+
           loadedModel.traverse((child) => {
             if ((child as THREE.Mesh).isMesh) {
               child.castShadow = true;
@@ -603,14 +587,16 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
   useEffect(() => {
     const currentMount = mountRef.current;
     const modelsToIntersect = [mapModel, vehicleModel].filter(m => m !== null) as THREE.Group[];
-    if (!currentMount || modelsToIntersect.length === 0 || !cameraRef.current) return;
+    if (!currentMount || !cameraRef.current) return;
 
     const onPointerMove = (event: PointerEvent) => {
       const rect = currentMount.getBoundingClientRect();
       pointerRef.current.x = ((event.clientX - rect.left) / currentMount.clientWidth) * 2 - 1;
       pointerRef.current.y = - ((event.clientY - rect.top) / currentMount.clientHeight) * 2 + 1;
       raycasterRef.current.setFromCamera(pointerRef.current, cameraRef.current!);
-      const intersects = raycasterRef.current.intersectObjects(modelsToIntersect, true);
+      
+      const objectsToTest = modelsToIntersect.length > 0 ? modelsToIntersect : sceneRef.current?.children || [];
+      const intersects = raycasterRef.current.intersectObjects(objectsToTest, true);
 
       const hit = intersects.length > 0 ? intersects[0].object as THREE.Mesh : null;
 
@@ -619,7 +605,7 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
         highlightedObjRef.current = null;
       }
       
-      if (hit && (hit.material as THREE.MeshStandardMaterial).emissive && !highlightedObjRef.current) {
+      if (hit && hit.material && (hit.material as THREE.MeshStandardMaterial).emissive && !highlightedObjRef.current) {
          highlightedObjRef.current = {
              object: hit,
              originalEmissive: (hit.material as THREE.MeshStandardMaterial).emissive.getHex()
@@ -673,7 +659,7 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
   }, [mapModel, vehicleModel, onPartSelect, physicsEngine, physicsParams.mass, vehicle, vehicleReady, ammo, physx]);
   
   const showLoadingOverlay = loading.map || loading.vehicle;
-  const showInitialMessage = !mapFile && !loading.map;
+  const showInitialMessage = !vehicleFile && !loading.vehicle;
   const showAmmoError = physicsEngine === 'ammo' && ammoError;
 
   return (
@@ -693,9 +679,9 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
                 </>
             ) : showInitialMessage ? (
                  <>
-                    <Map className="w-16 h-16 text-muted-foreground/50 mx-auto" />
-                    <h3 className="text-xl font-semibold text-muted-foreground">Load a Map to Begin</h3>
-                    <p className="text-sm text-muted-foreground">Use the panel on the left to load a .glb map file. Once the map is loaded, you will be able to load a vehicle.</p>
+                    <Upload className="w-16 h-16 text-muted-foreground/50 mx-auto" />
+                    <h3 className="text-xl font-semibold text-muted-foreground">Load a Vehicle to Begin</h3>
+                    <p className="text-sm text-muted-foreground">Use the panel on the left to load a .glb vehicle file. You can optionally load a map as well.</p>
                  </>
             ) : (
                 <>

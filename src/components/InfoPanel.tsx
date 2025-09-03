@@ -12,11 +12,10 @@ import { cn } from '@/lib/utils';
 interface InfoPanelProps {
   onFileChange: (file: File, type: 'map' | 'vehicle') => void;
   selectedPart: SelectedPart | null;
-  isMapLoaded: boolean;
   layout: Layout;
 }
 
-const InfoPanel: FC<InfoPanelProps> = ({ onFileChange, selectedPart, isMapLoaded, layout }) => {
+const InfoPanel: FC<InfoPanelProps> = ({ onFileChange, selectedPart, layout }) => {
   const mapInputRef = useRef<HTMLInputElement>(null);
   const vehicleInputRef = useRef<HTMLInputElement>(null);
 
@@ -49,11 +48,33 @@ const InfoPanel: FC<InfoPanelProps> = ({ onFileChange, selectedPart, isMapLoaded
         "bg-card border-border p-4 flex gap-6 z-20 shadow-lg",
         panelLayoutClass
     )}>
-      <Card className={cn(isMapLoaded ? 'border-green-500' : '', cardClass)}>
+        <Card className={cardClass}>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Car className="w-5 h-5" />
+              1. Load Vehicle
+            </CardTitle>
+            <CardDescription>Select a .glb vehicle model.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button onClick={() => handleFileClick('vehicle')} className="w-full">
+              Choose Vehicle File
+            </Button>
+            <input
+              type="file"
+              ref={vehicleInputRef}
+              onChange={(e) => handleFileSelected(e, 'vehicle')}
+              accept=".glb"
+              className="hidden"
+            />
+          </CardContent>
+        </Card>
+
+      <Card className={cn(cardClass)}>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <MapIcon className="w-5 h-5" />
-            1. Load Map
+            2. Load Map (Optional)
           </CardTitle>
           <CardDescription>Select a .glb file for the environment.</CardDescription>
         </CardHeader>
@@ -88,30 +109,6 @@ const InfoPanel: FC<InfoPanelProps> = ({ onFileChange, selectedPart, isMapLoaded
           )}
         </CardContent>
       </Card>
-      
-       {isMapLoaded && (
-        <Card className={cardClass}>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Car className="w-5 h-5" />
-              2. Load Vehicle
-            </CardTitle>
-            <CardDescription>Select a .glb vehicle model.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button onClick={() => handleFileClick('vehicle')} className="w-full">
-              Choose Vehicle File
-            </Button>
-            <input
-              type="file"
-              ref={vehicleInputRef}
-              onChange={(e) => handleFileSelected(e, 'vehicle')}
-              accept=".glb"
-              className="hidden"
-            />
-          </CardContent>
-        </Card>
-       )}
     </aside>
   );
 };

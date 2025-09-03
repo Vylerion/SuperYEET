@@ -96,7 +96,7 @@ export function useVehicle(ammo: any) {
 
   }, [ammo]);
 
-  const updateVehicle = useCallback((params: PhysicsParams, controls: VehicleControls, engineDamaged: boolean) => {
+  const updateVehicle = useCallback((params: PhysicsParams, controls: VehicleControls) => {
     if (!vehicle || !vehicleReady) return;
 
     const { power, grip, drivetrain, suspension } = params;
@@ -113,7 +113,7 @@ export function useVehicle(ammo: any) {
     newSteering = Math.max(-STEERING_CLAMP, Math.min(STEERING_CLAMP, newSteering));
     setSteeringValue(newSteering);
 
-    const engineForce = engineDamaged ? 0 : throttle * power;
+    const engineForce = throttle * power;
     const brakeForce = brake * power * 0.5;
 
     // Apply forces based on drivetrain
