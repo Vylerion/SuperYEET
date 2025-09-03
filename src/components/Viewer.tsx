@@ -32,6 +32,8 @@ interface CaliperInfo {
     isFront: boolean;
 }
 
+const GROUND_PLANE_NAME = 'default_ground_plane';
+
 const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsParams, vehicleControls, onPartSelect, onPhysxReady, onVehicleLoad, onAmmoError }) => {
   const mountRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
@@ -269,17 +271,34 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
   // PhysX/Ammo are added as deps to re-init GL aniamtion loop
   }, [vehicleReady, ammo, physx]);
 
-  const createGroundPlane = () => {
+  const removeGroundPlane = () => {
     const scene = sceneRef.current;
     if (!scene) return;
+    
+    const ground = scene.getObjectByName(GROUND_PLANE_NAME);
+    if (ground) {
+        // Remove from Three.js scene
+        scene.remove(ground);
+        // Remove from physics world
+        if (ground.userData.physicsBody && physicsWorldRef.current) {
+            physicsWorldRef.current.removeRigidBody(ground.userData.physicsBody);
+        }
+    }
+  };
+
+
+  const createGroundPlane = () => {
+    const scene = sceneRef.current;
+    if (!scene || scene.getObjectByName(GROUND_PLANE_NAME)) return;
     
     // Visual plane (optional, but good for debugging)
     const plane = new THREE.Mesh(
         new THREE.PlaneGeometry(1000, 1000),
-        new THREE.MeshStandardMaterial({ color: 0xcfcfcf })
+        new THREE.MeshStandardMaterial({ color: 0xcfcfcf, side: THREE.DoubleSide })
     );
     plane.rotation.x = -Math.PI / 2;
     plane.receiveShadow = true;
+    plane.name = GROUND_PLANE_NAME;
     scene.add(plane);
     
     // Physics plane
@@ -291,12 +310,14 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
         const motionState = new ammo.btDefaultMotionState(transform);
         const body = new ammo.btRigidBody(new ammo.btRigidBodyConstructionInfo(0, motionState, shape, new ammo.btVector3(0, 0, 0)));
         physicsWorldRef.current.addRigidBody(body);
+        plane.userData.physicsBody = body;
     } else if (physicsEngine === 'physx' && physx) {
-        physx.createRigidBody(
+        const id = physx.createRigidBody(
             { position: { x: 0, y: 0, z: 0 }, quaternion: { x: 0, y: 0, z: 0, w: 1 } },
             { x: 500, y: 0.1, z: 500 }, // A thin, large box for the ground
             0 // Static object
         );
+        plane.userData.physicsId = id;
     }
   };
 
@@ -551,6 +572,7 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
           if (type === 'map') {
               if (mapModel) scene.remove(mapModel);
               setMapModel(null);
+              removeGroundPlane();
           }
 
           loadedModel.traverse((child) => {
@@ -699,3 +721,5 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
 };
 
 export default Viewer;
+
+    
