@@ -152,7 +152,7 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
                 </div>
                 <div>
                     <RadioGroupItem value="standard" id="standard" className="peer sr-only" />
-                    <Label htmlFor="standard" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
+                    <Label htmlFor="standard" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
                         Standard
                     </Label>
                 </div>
@@ -174,7 +174,8 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
                     </Label>
                 </div>
                 <div>
-                    <RadioGroupItem value="manual" id="manual" className="peer sr-only" disabled>
+                    <RadioGroupItem value="manual" id="manual" className="peer sr-only" disabled />
+                    <Label htmlFor="manual" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 cursor-not-allowed opacity-50">
                         <TooltipProvider><Tooltip><TooltipTrigger>Manual</TooltipTrigger><TooltipContent>Not implemented</TooltipContent></Tooltip></TooltipProvider>
                     </Label>
                 </div>
@@ -246,7 +247,7 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
         <Card>
           <CardHeader>
             <CardTitle>Physics Engine</CardTitle>
-          </CardHeader>
+          </Header>
           <CardContent>
             <TooltipProvider>
               <div className="flex items-center justify-center space-x-4">
