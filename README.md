@@ -76,13 +76,17 @@ This project uses WASM-based physics engines which need to be available in the `
 
 #### Ammo.js (Required)
 
-The Ammo.js library files are required for the application to function.
+The Ammo.js library files are required for the application to function. This repository includes the necessary `ammo.wasm.js` file, but you must provide the `ammo.wasm.wasm` binary yourself due to its size.
 
-1.  Download `ammo.wasm.js` and `ammo.wasm.wasm` from a reliable source. A good option is the official [Three.js examples repository](https://github.com/mrdoob/three.js/tree/dev/examples/jsm/libs/ammo.js).
-2.  Create a directory `public/ammo`.
-3.  Place both `ammo.wasm.js` and `ammo.wasm.wasm` inside `public/ammo`.
+1.  **Download the WASM Binary**:
+    *   **Click this direct link to download the file**: [ammo.wasm.wasm](https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/jsm/libs/ammo.js/ammo.wasm.wasm)
+    *   Your browser will download the `ammo.wasm.wasm` file.
 
-**Note**: This repository includes `ammo.wasm.js`, but you must provide the binary `ammo.wasm.wasm` yourself as it cannot be included here. The JS file will fail to load without it.
+2.  **Move the File**:
+    *   Make sure the `public/ammo` directory exists in your project.
+    *   Move the downloaded `ammo.wasm.wasm` file into the `public/ammo` directory.
+
+The application will not work without this file. Once it's in the correct place, the physics engine will load correctly.
 
 #### PhysX (Optional)
 
