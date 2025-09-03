@@ -1,12 +1,13 @@
 'use client';
 
 import type { FC } from 'react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Viewer from '@/components/Viewer';
 import ControlsPanel from '@/components/ControlsPanel';
 import InfoPanel from '@/components/InfoPanel';
 import type { PhysicsEngine, PhysicsParams, SelectedPart, KeyBindings } from '@/types';
 import { useKeyboardControls } from '@/hooks/useKeyboardControls';
+import { useToast } from "@/hooks/use-toast";
 
 const ModelPhys: FC = () => {
   const [mapFile, setMapFile] = useState<File | null>(null);
@@ -17,6 +18,7 @@ const ModelPhys: FC = () => {
   const [physxAvailable, setPhysxAvailable] = useState(false);
   const [isVehicleLoaded, setIsVehicleLoaded] = useState(false);
   const [isMapLoaded, setIsMapLoaded] = useState(false);
+  const { toast } = useToast();
 
   const [physicsParams, setPhysicsParams] = useState<PhysicsParams>({
     mass: 1200,
@@ -52,6 +54,17 @@ const ModelPhys: FC = () => {
       setVehicleFile(file);
     }
   };
+  
+  const handleAmmoError = () => {
+    if (physxAvailable) {
+      setPhysicsEngine('physx');
+      toast({
+        title: 'Ammo.js Failed',
+        description: 'Switched to PhysX engine as a fallback.',
+        variant: 'default',
+      });
+    }
+  };
 
   return (
     <div className="flex h-screen w-screen bg-background text-foreground font-body overflow-hidden">
@@ -75,6 +88,7 @@ const ModelPhys: FC = () => {
           onPartSelect={setSelectedPart}
           onPhysxReady={() => setPhysxAvailable(true)}
           onVehicleLoad={setIsVehicleLoaded}
+          onAmmoError={handleAmmoError}
         />
       </main>
 

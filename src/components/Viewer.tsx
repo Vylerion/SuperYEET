@@ -22,6 +22,7 @@ interface ViewerProps {
   onPartSelect: (part: SelectedPart | null) => void;
   onPhysxReady: () => void;
   onVehicleLoad: (isLoaded: boolean) => void;
+  onAmmoError: () => void;
 }
 
 interface CaliperInfo {
@@ -31,7 +32,7 @@ interface CaliperInfo {
     isFront: boolean;
 }
 
-const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsParams, vehicleControls, onPartSelect, onPhysxReady, onVehicleLoad }) => {
+const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsParams, vehicleControls, onPartSelect, onPhysxReady, onVehicleLoad, onAmmoError }) => {
   const mountRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
   
@@ -75,9 +76,11 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
 
   // Handle physics engine errors
   useEffect(() => {
-    if (ammoError) toast({ variant: 'destructive', title: 'Ammo.js Error', description: `${ammoError}` });
+    if (ammoError) {
+      onAmmoError();
+    }
     if (physxError) toast({ variant: 'destructive', title: 'PhysX Error', description: `${physxError}` });
-  }, [ammoError, physxError, toast]);
+  }, [ammoError, physxError, toast, onAmmoError]);
   
   // Update vehicle physics based on params
   useEffect(() => {
@@ -144,8 +147,8 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
       requestAnimationFrame(animate);
       const deltaTime = clockRef.current.getDelta();
 
-      if (physicsWorldRef.current && ammo) {
-         if (physicsEngine === 'ammo') {
+      if (physicsWorldRef.current && (ammo || physx)) {
+         if (physicsEngine === 'ammo' && ammo) {
             physicsWorldRef.current.stepSimulation(deltaTime, 10);
 
             // Check for engine damage
@@ -291,7 +294,8 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
         physicsWorldRef.current = null;
       }
     };
-  }, [vehicleReady]);
+  // PhysX/Ammo are added as deps to re-init GL aniamtion loop
+  }, [vehicleReady, ammo, physx]);
 
   // Setup physics world based on selected engine
   useEffect(() => {
@@ -351,7 +355,7 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
 
 
   const createPhysicsBodiesForModel = (targetModel: THREE.Group, type: 'map' | 'vehicle') => {
-    if (!physicsWorldRef.current || !targetModel || !ammo) return;
+    if (!physicsWorldRef.current || !targetModel || !(ammo || physx)) return;
 
     if (type === 'vehicle') {
         onVehicleLoad(false);
@@ -388,7 +392,7 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
           }
         });
         
-        if (physicsEngine === 'ammo' && createVehicle && vehicleParts.chassis && vehicleParts.wheels.length >= 2) {
+        if (physicsEngine === 'ammo' && ammo && createVehicle && vehicleParts.chassis && vehicleParts.wheels.length >= 2) {
           const chassisBody = createVehicle(physicsWorldRef.current, vehicleParts.chassis, vehicleParts.wheels, physicsParams);
           rigidBodiesRef.current.push(vehicleParts.chassis);
           rigidBodiesRef.current.push(...vehicleParts.wheels);
@@ -665,9 +669,9 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
          (highlightedObjRef.current.object.material as THREE.MeshStandardMaterial).emissive.setHex(highlightedObjRef.current.originalEmissive);
       }
     };
-  }, [mapModel, vehicleModel, onPartSelect, physicsEngine, physicsParams.mass, vehicle, vehicleReady, ammo]);
+  }, [mapModel, vehicleModel, onPartSelect, physicsEngine, physicsParams.mass, vehicle, vehicleReady, ammo, physx]);
   
-  const engineInitializing = (physicsEngine === 'ammo' && !ammoLoaded && !ammoError) || (physicsEngine === 'physx' && physxIsAvailable === null);
+  const engineInitializing = (physicsEngine === 'ammo' && !ammoLoaded && !ammoError) || (physicsEngine === 'physx' && physxIsAvailable === null && !physxError);
   const showLoading = loading.map || loading.vehicle;
   const showInitialMessage = !mapFile;
   const showAmmoError = physicsEngine === 'ammo' && ammoError;
@@ -684,7 +688,7 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
                     <p className="text-sm text-muted-foreground">
                         Could not initialize the Ammo.js physics engine. Please ensure the required 
                         <code className="font-mono bg-muted p-1 rounded-sm">ammo.wasm.wasm</code> file is present in the 
-                        <code className="font-mono bg-muted p-1 rounded-sm">public/ammo/</code> directory, as per the instructions in the README file.
+                        <code className="font-mono bg-muted p-1 rounded-sm">public/ammo/</code> directory.
                     </p>
                 </>
             ) : showInitialMessage ? (
