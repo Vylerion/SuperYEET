@@ -1,3 +1,4 @@
+
 'use client';
 
 import type { FC } from 'react';
@@ -26,6 +27,7 @@ interface ControlsPanelProps {
   isVehicleLoaded: boolean;
   layout: Layout;
   onLayoutChange: (layout: Layout) => void;
+  isMobile: boolean;
   theme: Theme;
   onThemeChange: (theme: Theme) => void;
 }
@@ -41,6 +43,7 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
   isVehicleLoaded,
   layout,
   onLayoutChange,
+  isMobile,
   theme,
   onThemeChange,
 }) => {
@@ -71,7 +74,7 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
 
   return (
     <aside className={cn(
-        "bg-card border-border p-4 flex gap-6 z-10 shadow-lg overflow-y-auto",
+        "bg-card border-border p-4 flex gap-6 z-20 shadow-lg overflow-y-auto",
         panelLayoutClass
     )}>
        <Card className={cardClass}>
@@ -109,17 +112,19 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
               onCheckedChange={(checked) => onThemeChange(checked ? 'dark' : 'light')}
             />
           </div>
-          <div className="flex items-center justify-between">
-            <Label htmlFor="layout-switch" className="flex items-center gap-2">
-              <LayoutIcon className="w-5 h-5"/>
-              <span>Layout</span>
-            </Label>
-            <Switch
-              id="layout-switch"
-              checked={layout === 'vertical'}
-              onCheckedChange={(checked) => onLayoutChange(checked ? 'vertical' : 'horizontal')}
-            />
-          </div>
+          {!isMobile && (
+            <div className="flex items-center justify-between">
+              <Label htmlFor="layout-switch" className="flex items-center gap-2">
+                <LayoutIcon className="w-5 h-5"/>
+                <span>Vertical Layout</span>
+              </Label>
+              <Switch
+                id="layout-switch"
+                checked={layout === 'vertical'}
+                onCheckedChange={(checked) => onLayoutChange(checked ? 'vertical' : 'horizontal')}
+              />
+            </div>
+          )}
         </CardContent>
       </Card>
 

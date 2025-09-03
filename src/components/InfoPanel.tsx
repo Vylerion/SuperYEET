@@ -1,3 +1,4 @@
+
 'use client';
 
 import type { FC } from 'react';
@@ -38,14 +39,14 @@ const InfoPanel: FC<InfoPanelProps> = ({ onFileChange, selectedPart, isMapLoaded
   
   const panelLayoutClass = layout === 'horizontal' 
     ? "w-80 h-full flex-col pt-20 border-r" 
-    : "w-full h-auto flex-row overflow-x-auto gap-4 p-2 pt-2 border-b absolute top-14 bg-card/80 backdrop-blur-sm";
+    : "w-full h-auto flex-row overflow-x-auto gap-4 p-2 pt-16 border-b absolute top-0 bg-card/80 backdrop-blur-sm";
   
   const cardClass = layout === 'horizontal' ? "" : "w-80 flex-shrink-0";
 
 
   return (
     <aside className={cn(
-        "bg-card border-border p-4 flex gap-6 z-10 shadow-lg",
+        "bg-card border-border p-4 flex gap-6 z-20 shadow-lg",
         panelLayoutClass
     )}>
       <Card className={cn(isMapLoaded ? 'border-green-500' : '', cardClass)}>

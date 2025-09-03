@@ -1,3 +1,4 @@
+
 'use client';
 
 import type { FC } from 'react';
@@ -11,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from '@/lib/utils';
 import { Button } from './ui/button';
 import { PanelLeft, SlidersHorizontal } from 'lucide-react';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 const ModelPhys: FC = () => {
   const [mapFile, setMapFile] = useState<File | null>(null);
@@ -40,11 +42,14 @@ const ModelPhys: FC = () => {
     handbrake: ' ',
   });
   
-  const [layout, setLayout] = useState<Layout>('horizontal');
+  const [userLayout, setUserLayout] = useState<Layout>('horizontal');
   const [theme, setTheme] = useState<Theme>('light');
   
   const [isInfoPanelVisible, setIsInfoPanelVisible] = useState(true);
   const [isControlsPanelVisible, setIsControlsPanelVisible] = useState(true);
+  
+  const isMobile = useIsMobile();
+  const layout = isMobile ? 'vertical' : userLayout;
 
 
   const vehicleControls = useKeyboardControls(keyBindings);
@@ -90,8 +95,8 @@ const ModelPhys: FC = () => {
         "flex",
         layout === 'horizontal' ? "flex-row" : "flex-col"
     )}>
-      <header className="absolute top-0 left-0 right-0 z-20 flex items-center justify-center p-4 bg-transparent pointer-events-none">
-        <h1 className="text-2xl font-bold font-headline text-primary">ModelPhys</h1>
+      <header className="absolute top-0 left-0 right-0 z-20 flex items-center justify-center p-2 md:p-4 bg-transparent pointer-events-none">
+        <h1 className="text-xl md:text-2xl font-bold font-headline text-primary">ModelPhys</h1>
       </header>
       
       {showInfoPanel && layout === 'horizontal' && (
@@ -109,7 +114,7 @@ const ModelPhys: FC = () => {
             <Button
               variant="outline"
               size="icon"
-              className="absolute top-4 left-4 z-20"
+              className="absolute top-2 left-2 md:top-4 md:left-4 z-30"
               onClick={() => setIsInfoPanelVisible(!isInfoPanelVisible)}
             >
               <PanelLeft />
@@ -117,7 +122,7 @@ const ModelPhys: FC = () => {
             <Button
               variant="outline"
               size="icon"
-              className="absolute top-4 right-4 z-20"
+              className="absolute top-2 right-2 md:top-4 md:right-4 z-30"
               onClick={() => setIsControlsPanelVisible(!isControlsPanelVisible)}
             >
               <SlidersHorizontal />
@@ -157,7 +162,8 @@ const ModelPhys: FC = () => {
             onKeyBindingsChange={setKeyBindings}
             isVehicleLoaded={isVehicleLoaded}
             layout={layout}
-            onLayoutChange={setLayout}
+            onLayoutChange={setUserLayout}
+            isMobile={isMobile}
             theme={theme}
             onThemeChange={setTheme}
           />
@@ -175,7 +181,8 @@ const ModelPhys: FC = () => {
           onKeyBindingsChange={setKeyBindings}
           isVehicleLoaded={isVehicleLoaded}
           layout={layout}
-          onLayoutChange={setLayout}
+          onLayoutChange={setUserLayout}
+          isMobile={isMobile}
           theme={theme}
           onThemeChange={setTheme}
         />
