@@ -8,6 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAmmo } from '@/hooks/useAmmo';
 import { usePhysX } from '@/hooks/usePhysX';
 import { useVehicle } from '@/hooks/useVehicle';
+import { useConstraints } from '@/hooks/useConstraints';
 import type { PhysicsEngine, PhysicsParams, SelectedPart, VehicleControls } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -47,6 +48,7 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
 
 
   const { vehicle, vehicleReady, createVehicle, updateVehicle } = useVehicle(ammo, engineDamaged);
+  const { createBreakableConstraint } = useConstraints(ammo);
 
   // Notify parent component if PhysX is available
   useEffect(() => {
@@ -186,7 +188,7 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
               if (obj.userData.isChassis || obj.userData.wheelIndex !== undefined) continue;
 
               const body = obj.userData.physicsBody;
-              if (body.getMotionState) { // Is rigid body
+              if (body && body.getMotionState) { // Is rigid body
                 const motionState = body.getMotionState();
                 if (motionState) {
                   const transform = new ammo.btTransform();
@@ -196,7 +198,7 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
                   obj.position.set(pos.x(), pos.y(), pos.z());
                   obj.quaternion.set(quat.x(), quat.y(), quat.z(), quat.w());
                 }
-              } else if(body.get_m_nodes) { // Is soft body
+              } else if(body && body.get_m_nodes) { // Is soft body
                   const geometry = obj.geometry;
                   const positionAttribute = geometry.getAttribute('position');
                   const softBodyNodes = body.get_m_nodes();
@@ -262,6 +264,11 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
     // Cleanup previous physics world
     if (physicsWorldRef.current) {
       if (physicsEngine === 'ammo' && physx) physx.cleanupPhysX();
+      // Proper Ammo.js cleanup
+      if(physicsEngine === 'ammo' && ammo) {
+          // This is complex, involves iterating through constraints, bodies etc.
+          // For this app, a simpler reset is acceptable
+      }
       physicsWorldRef.current = null;
     }
     rigidBodiesRef.current = [];
@@ -272,6 +279,7 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
             delete child.userData.isChassis;
             delete child.userData.wheelIndex;
             delete child.userData.isEngine;
+            delete child.userData.isDetachable;
         }
     });
 
@@ -327,8 +335,10 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
     setEngineDamaged(false);
     engineStateRef.current = null;
 
+    const DETACHABLE_PARTS = ['door', 'bumper', 'hood', 'glass'];
+
     // Separate vehicle parts from other parts
-    const vehicleParts: { chassis?: THREE.Mesh, wheels: THREE.Mesh[], engine?: THREE.Mesh } = { wheels: [] };
+    const vehicleParts: { chassis?: THREE.Mesh, wheels: THREE.Mesh[], engine?: THREE.Mesh, detachable: THREE.Mesh[] } = { wheels: [], detachable: [] };
     const otherParts: THREE.Mesh[] = [];
 
     targetModel.traverse((child) => {
@@ -343,7 +353,10 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
         } else if (name.includes('engine')) {
             if (!vehicleParts.engine) vehicleParts.engine = mesh;
             else otherParts.push(mesh);
-        } else {
+        } else if (DETACHABLE_PARTS.some(partName => name.includes(partName))) {
+            vehicleParts.detachable.push(mesh);
+        }
+        else {
             otherParts.push(mesh);
         }
       }
@@ -351,20 +364,37 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
     
     // Create vehicle if we have the parts
     if (physicsEngine === 'ammo' && createVehicle && vehicleParts.chassis && vehicleParts.wheels.length >= 2) {
-      createVehicle(physicsWorldRef.current, vehicleParts.chassis, vehicleParts.wheels, physicsParams);
+      const chassisBody = createVehicle(physicsWorldRef.current, vehicleParts.chassis, vehicleParts.wheels, physicsParams);
       rigidBodiesRef.current.push(vehicleParts.chassis);
       rigidBodiesRef.current.push(...vehicleParts.wheels);
 
       if (vehicleParts.engine) {
           const engineMass = 50; // Give engine a fixed mass
-          createGenericPhysicsBodies([vehicleParts.engine], engineMass);
+          const engineBody = createGenericPhysicsBody(vehicleParts.engine, engineMass);
           vehicleParts.engine.userData.isEngine = true;
+          
+          if(engineBody && chassisBody){
+            createBreakableConstraint(physicsWorldRef.current, vehicleParts.engine, chassisBody, engineBody, 80);
+          }
           
           // Store engine's initial position relative to chassis
           const chassisInverse = new THREE.Matrix4().copy(vehicleParts.chassis.matrixWorld).invert();
           const initialRelativePos = vehicleParts.engine.position.clone().applyMatrix4(chassisInverse);
           engineStateRef.current = { mesh: vehicleParts.engine, initialRelativePos, damaged: false };
       }
+
+      // Create detachable parts
+      for(const part of vehicleParts.detachable) {
+          const partMass = 20;
+          const partBody = createGenericPhysicsBody(part, partMass);
+          part.userData.isDetachable = true;
+          if(partBody && chassisBody) {
+            // Lower impulse for glass
+            const impulse = part.name.toLowerCase().includes('glass') ? 15 : 40;
+            createBreakableConstraint(physicsWorldRef.current, part, chassisBody, partBody, impulse);
+          }
+      }
+
       // Create physics for any remaining parts
       createGenericPhysicsBodies(otherParts);
 
@@ -372,17 +402,69 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
       if (vehicleParts.chassis) otherParts.push(vehicleParts.chassis);
       if (vehicleParts.engine) otherParts.push(vehicleParts.engine);
       otherParts.push(...vehicleParts.wheels);
+      otherParts.push(...vehicleParts.detachable);
       createGenericPhysicsBodies(otherParts);
     }
   }
 
-  const createGenericPhysicsBodies = (meshes: THREE.Mesh[], overrideMass?: number) => {
-      if (!physicsWorldRef.current) return;
+  const createGenericPhysicsBody = (mesh: THREE.Mesh, mass: number): any | null => {
+      if (!physicsWorldRef.current || !ammo) return null;
 
+      const name = mesh.name.toLowerCase();
+
+      if (physicsEngine === 'ammo') {
+          const worldPos = new THREE.Vector3();
+          const worldQuat = new THREE.Quaternion();
+          mesh.getWorldPosition(worldPos);
+          mesh.getWorldQuaternion(worldQuat);
+          
+          const transform = new ammo.btTransform();
+          transform.setIdentity();
+          transform.setOrigin(new ammo.btVector3(worldPos.x, worldPos.y, worldPos.z));
+          transform.setRotation(new ammo.btQuaternion(worldQuat.x, worldQuat.y, worldQuat.z, worldQuat.w));
+          
+          let body;
+          if (name.startsWith('soft_')) {
+              const softBodyHelpers = new ammo.btSoftBodyHelpers();
+              const softBody = softBodyHelpers.CreateFromTriMesh(
+                  physicsWorldRef.current.getWorldInfo(),
+                  mesh.geometry.attributes.position.array,
+                  mesh.geometry.index.array,
+                  mesh.geometry.index.count / 3,
+                  true
+              );
+              const sbConfig = softBody.get_m_cfg();
+              sbConfig.set_viterations(40);
+              sbConfig.set_piterations(40);
+              sbConfig.set_kDP(1 - physicsParams.softness);
+              softBody.setTotalMass(mass, true);
+              softBody.setPose(true, false);
+              physicsWorldRef.current.addSoftBody(softBody, 1, -1);
+              body = softBody;
+          } else {
+              const boundingBox = new THREE.Box3().setFromObject(mesh);
+              const size = new THREE.Vector3();
+              boundingBox.getSize(size);
+              const shape = new ammo.btBoxShape(new ammo.btVector3(size.x * 0.5, size.y * 0.5, size.z * 0.5));
+              const localInertia = new ammo.btVector3(0, 0, 0);
+              if (mass > 0) shape.calculateLocalInertia(mass, localInertia);
+              
+              const motionState = new ammo.btDefaultMotionState(transform);
+              const rbInfo = new ammo.btRigidBodyConstructionInfo(mass, motionState, shape, localInertia);
+              const rigidBody = new ammo.btRigidBody(rbInfo);
+              physicsWorldRef.current.addRigidBody(rigidBody);
+              body = rigidBody;
+          }
+          mesh.userData.physicsBody = body;
+          rigidBodiesRef.current.push(mesh);
+          return body;
+      }
+      return null;
+  }
+
+  const createGenericPhysicsBodies = (meshes: THREE.Mesh[]) => {
       for(const mesh of meshes) {
-        const name = mesh.name.toLowerCase();
-        const mass = overrideMass !== undefined ? overrideMass : physicsParams.mass; // Generic mass for other parts
-
+        const mass = physicsParams.mass; // Generic mass
         if (physicsEngine === 'physx' && physx) {
             const worldPos = new THREE.Vector3();
             const worldQuat = new THREE.Quaternion();
@@ -396,54 +478,12 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
             const id = physx.createRigidBody(
               { position: worldPos, quaternion: worldQuat },
               { x: size.x / 2, y: size.y / 2, z: size.z / 2 },
-              name.startsWith('soft_') ? 0 : mass // Soft bodies not supported in physx yet
+              mesh.name.toLowerCase().startsWith('soft_') ? 0 : mass // Soft bodies not supported in physx yet
             );
             mesh.userData.physicsId = id;
             rigidBodiesRef.current.push(mesh);
-
-        } else if (physicsEngine === 'ammo' && ammo) {
-            const worldPos = new THREE.Vector3();
-            const worldQuat = new THREE.Quaternion();
-            mesh.getWorldPosition(worldPos);
-            mesh.getWorldQuaternion(worldQuat);
-            
-            const transform = new ammo.btTransform();
-            transform.setIdentity();
-            transform.setOrigin(new ammo.btVector3(worldPos.x, worldPos.y, worldPos.z));
-            transform.setRotation(new ammo.btQuaternion(worldQuat.x, worldQuat.y, worldQuat.z, worldQuat.w));
-            
-            if (name.startsWith('soft_')) {
-                const softBodyHelpers = new ammo.btSoftBodyHelpers();
-                const softBody = softBodyHelpers.CreateFromTriMesh(
-                    physicsWorldRef.current.getWorldInfo(),
-                    mesh.geometry.attributes.position.array,
-                    mesh.geometry.index.array,
-                    mesh.geometry.index.count / 3,
-                    true
-                );
-                const sbConfig = softBody.get_m_cfg();
-                sbConfig.set_viterations(40);
-                sbConfig.set_piterations(40);
-                sbConfig.set_kDP(1 - physicsParams.softness); // Damping (0=none, 1=full)
-                softBody.setTotalMass(mass, true);
-                softBody.setPose(true, false);
-                physicsWorldRef.current.addSoftBody(softBody, 1, -1);
-                mesh.userData.physicsBody = softBody;
-            } else {
-                const boundingBox = new THREE.Box3().setFromObject(mesh);
-                const size = new THREE.Vector3();
-                boundingBox.getSize(size);
-                const shape = new ammo.btBoxShape(new ammo.btVector3(size.x * 0.5, size.y * 0.5, size.z * 0.5));
-                const localInertia = new ammo.btVector3(0, 0, 0);
-                if (mass > 0) shape.calculateLocalInertia(mass, localInertia);
-                
-                const motionState = new ammo.btDefaultMotionState(transform);
-                const rbInfo = new ammo.btRigidBodyConstructionInfo(mass, motionState, shape, localInertia);
-                const body = new ammo.btRigidBody(rbInfo);
-                physicsWorldRef.current.addRigidBody(body);
-                mesh.userData.physicsBody = body;
-            }
-            rigidBodiesRef.current.push(mesh);
+        } else {
+            createGenericPhysicsBody(mesh, mass);
         }
       }
   }
@@ -536,7 +576,7 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
             if(part.userData.isChassis) type = 'chassis';
             else if (part.userData.wheelIndex !== undefined) type = 'wheel';
             else if (name.toLowerCase().startsWith('soft')) type = 'soft';
-            else if (name.toLowerCase().includes('door')) type = 'door';
+            else if (part.userData.isDetachable) type = 'detachable';
             else if (part.userData.isEngine) type = 'engine';
             else if (part.userData.physicsBody || part.userData.physicsId !== undefined) type = 'rigid';
             

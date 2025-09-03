@@ -27,8 +27,8 @@ export function useVehicle(ammo: any, engineDamaged: boolean) {
     chassisMesh: THREE.Mesh, 
     wheelMeshes: THREE.Mesh[], 
     params: PhysicsParams
-  ) => {
-    if (!ammo) return;
+  ): any | null => {
+    if (!ammo) return null;
 
     // --- Chassis ---
     const chassisSize = new THREE.Box3().setFromObject(chassisMesh).getSize(new THREE.Vector3());
@@ -59,8 +59,8 @@ export function useVehicle(ammo: any, engineDamaged: boolean) {
     physicsWorld.addAction(newVehicle);
     
     // --- Wheels ---
-    const wheelAxis = new ammo.btVector3(0, -1, 0); // Wheel spins around Y axis of the car
-    const wheelDirection = new ammo.btVector3(0, -1, 0); // Suspension travel
+    const wheelAxis = new ammo.btVector3(-1, 0, 0); 
+    const wheelDirection = new ammo.btVector3(0, -1, 0);
 
     wheelMeshes.forEach((wheelMesh, index) => {
         const wheelPos = wheelMesh.position.clone().sub(chassisPos);
@@ -88,6 +88,8 @@ export function useVehicle(ammo: any, engineDamaged: boolean) {
     
     setVehicle(newVehicle);
     setVehicleReady(true);
+    
+    return body;
 
   }, [ammo]);
 
