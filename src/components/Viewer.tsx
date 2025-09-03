@@ -1,3 +1,4 @@
+
 'use client';
 import type { FC } from 'react';
 import React, { useRef, useEffect, useState } from 'react';
@@ -12,6 +13,7 @@ import { useConstraints } from '@/hooks/useConstraints';
 import type { PhysicsEngine, PhysicsParams, SelectedPart, VehicleControls } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AlertCircle, Upload } from 'lucide-react';
+import { Progress } from './ui/progress';
 
 interface ViewerProps {
   mapFile: File | null;
@@ -23,6 +25,8 @@ interface ViewerProps {
   onPhysxReady: () => void;
   onVehicleLoad: (isLoaded: boolean) => void;
   onAmmoError: () => void;
+  onEngineLoadProgress: (progress: number) => void;
+  engineLoadingProgress: number;
 }
 
 interface CaliperInfo {
@@ -34,12 +38,12 @@ interface CaliperInfo {
 
 const GROUND_PLANE_NAME = 'default_ground_plane';
 
-const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsParams, vehicleControls, onPartSelect, onPhysxReady, onVehicleLoad, onAmmoError }) => {
+const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsParams, vehicleControls, onPartSelect, onPhysxReady, onVehicleLoad, onAmmoError, onEngineLoadProgress, engineLoadingProgress }) => {
   const mountRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
   
-  const { ammo, error: ammoError } = useAmmo();
-  const { physx, isAvailable: physxIsAvailable, error: physxError } = usePhysX();
+  const { ammo, error: ammoError, isLoaded: ammoIsLoaded } = useAmmo();
+  const { physx, isAvailable: physxIsAvailable, isLoaded: physxIsLoaded, error: physxError } = usePhysX();
   
   const [loading, setLoading] = useState<{map: boolean, vehicle: boolean}>({map: false, vehicle: false});
   const [mapModel, setMapModel] = useState<THREE.Group | null>(null);
@@ -61,7 +65,21 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
 
 
   const { vehicle, vehicleReady, createVehicle, updateVehicle, cleanupVehicle } = useVehicle(ammo);
-  const { createBreakableConstraint } = useConstraints(ammo);
+  
+  useEffect(() => {
+    onEngineLoadProgress(0); // Reset on engine change
+  }, [physicsEngine, onEngineLoadProgress]);
+
+  useEffect(() => {
+    let loaded = false;
+    if (physicsEngine === 'ammo') {
+      loaded = ammoIsLoaded;
+    } else if (physicsEngine === 'physx') {
+      loaded = physxIsLoaded;
+    }
+    onEngineLoadProgress(loaded ? 100 : 50); // 50 for script loaded, 100 for instance ready
+  }, [physicsEngine, ammoIsLoaded, physxIsLoaded, onEngineLoadProgress]);
+
 
   // Notify parent component if PhysX is available
   useEffect(() => {
@@ -683,6 +701,7 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
   const showLoadingOverlay = loading.map || loading.vehicle;
   const showInitialMessage = !vehicleFile && !loading.vehicle;
   const showAmmoError = physicsEngine === 'ammo' && ammoError;
+  const showProgressBar = engineLoadingProgress > 0 && engineLoadingProgress < 100;
 
   return (
     <div ref={mountRef} className="w-full h-full relative cursor-grab active:cursor-grabbing">
@@ -716,10 +735,14 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
           </div>
         </div>
       )}
+      {showProgressBar && (
+        <div className="absolute bottom-0 left-0 right-0 p-4 z-20">
+            <Progress value={engineLoadingProgress} className="w-full" />
+            <p className="text-center text-sm text-muted-foreground mt-2">Initializing physics engine...</p>
+        </div>
+      )}
     </div>
   );
 };
 
 export default Viewer;
-
-    

@@ -22,6 +22,7 @@ const ModelPhys: FC = () => {
   const [physicsEngine, setPhysicsEngine] = useState<PhysicsEngine>('ammo');
   const [physxAvailable, setPhysxAvailable] = useState(false);
   const [isVehicleLoaded, setIsVehicleLoaded] = useState(false);
+  const [engineLoadingProgress, setEngineLoadingProgress] = useState(0);
   const { toast } = useToast();
 
   const [physicsParams, setPhysicsParams] = useState<PhysicsParams>({
@@ -142,6 +143,8 @@ const ModelPhys: FC = () => {
           onPhysxReady={() => setPhysxAvailable(true)}
           onVehicleLoad={setIsVehicleLoaded}
           onAmmoError={handleAmmoError}
+          onEngineLoadProgress={setEngineLoadingProgress}
+          engineLoadingProgress={engineLoadingProgress}
         />
 
         {showControlsPanel && layout === 'vertical' && (

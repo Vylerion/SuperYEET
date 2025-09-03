@@ -1,3 +1,4 @@
+
 'use client';
 import { useState, useEffect } from 'react';
 
@@ -11,12 +12,14 @@ export function usePhysX() {
   const [physx, setPhysx] = useState<any>(null);
   const [error, setError] = useState<any>(null);
   const [isAvailable, setIsAvailable] = useState<boolean | null>(null);
+  const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
+    let isMounted = true;
     // Check if the PhysX script might exist
     fetch('/physx/physx-wasm.js', { method: 'HEAD' })
       .then(response => {
-        if (response.ok) {
+        if (response.ok && isMounted) {
           setIsAvailable(true);
           // If it exists, add the script tag to load it
           const script = document.createElement('script');
@@ -26,22 +29,25 @@ export function usePhysX() {
           script.onload = () => {
             if (window.createPhysXModule) {
               window.createPhysXModule().then(module => {
-                setPhysx(module);
+                if (isMounted) {
+                    setPhysx(module);
+                    setIsLoaded(true);
+                }
               }).catch(e => {
                 console.error("Error initializing PhysX module:", e);
-                setError(e);
+                if (isMounted) setError(e);
               });
             } else {
               const err = new Error("PhysX script loaded but createPhysXModule not found.");
               console.error(err);
-              setError(err);
+              if (isMounted) setError(err);
             }
           };
 
           script.onerror = (e) => {
             const errorMsg = "Failed to load PhysX script even though it was detected.";
             console.error(errorMsg, e);
-            setError(new Error(errorMsg));
+            if (isMounted) setError(new Error(errorMsg));
           };
 
           document.body.appendChild(script);
@@ -53,14 +59,18 @@ export function usePhysX() {
           };
         } else {
           // Script not found
-          setIsAvailable(false);
+          if (isMounted) setIsAvailable(false);
         }
       })
       .catch(() => {
         // Network error or other issue
-        setIsAvailable(false);
+        if (isMounted) setIsAvailable(false);
       });
+      
+      return () => {
+        isMounted = false;
+      }
   }, []);
 
-  return { physx, error, isAvailable };
+  return { physx, error, isAvailable, isLoaded };
 }
