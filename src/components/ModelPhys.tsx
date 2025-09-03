@@ -5,7 +5,8 @@ import { useState } from 'react';
 import Viewer from '@/components/Viewer';
 import ControlsPanel from '@/components/ControlsPanel';
 import InfoPanel from '@/components/InfoPanel';
-import type { PhysicsEngine, PhysicsParams, SelectedPart, GripType, TransmissionType, DrivetrainType } from '@/types';
+import type { PhysicsEngine, PhysicsParams, SelectedPart, GripType, TransmissionType, DrivetrainType, VehicleControls } from '@/types';
+import { useKeyboardControls } from '@/hooks/useKeyboardControls';
 
 const ModelPhys: FC = () => {
   const [glbFile, setGlbFile] = useState<File | null>(null);
@@ -13,14 +14,16 @@ const ModelPhys: FC = () => {
   const [physicsEngine, setPhysicsEngine] = useState<PhysicsEngine>('ammo');
   const [physxAvailable, setPhysxAvailable] = useState(false);
   const [physicsParams, setPhysicsParams] = useState<PhysicsParams>({
-    mass: 1,
-    power: 10,
+    mass: 1200,
+    power: 1200,
     suspension: 0.5,
     softness: 0.5,
     grip: 'standard',
     transmission: 'automatic',
     drivetrain: 'rwd',
   });
+
+  const vehicleControls = useKeyboardControls();
 
   const handleParamsChange = (newParams: Partial<PhysicsParams>) => {
     setPhysicsParams(prevParams => ({ ...prevParams, ...newParams }));
@@ -42,6 +45,7 @@ const ModelPhys: FC = () => {
           file={glbFile}
           physicsEngine={physicsEngine}
           physicsParams={physicsParams}
+          vehicleControls={vehicleControls}
           onPartSelect={setSelectedPart}
           onPhysxReady={() => setPhysxAvailable(true)}
         />

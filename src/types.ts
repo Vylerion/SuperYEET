@@ -16,6 +16,13 @@ export type PhysicsParams = {
 
 export type SelectedPart = {
   name: string;
-  type: 'rigid' | 'soft' | 'wheel' | 'door' | 'other';
+  type: 'rigid' | 'soft' | 'wheel' | 'door' | 'chassis' | 'other';
   mass: number;
+};
+
+export type VehicleControls = {
+  steering: number;
+  throttle: number;
+  brake: number;
+  handbrake: number;
 };

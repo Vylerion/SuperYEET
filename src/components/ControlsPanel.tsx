@@ -7,7 +7,7 @@ import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { Settings, ToyBrick, Atom } from 'lucide-react';
+import { Settings, ToyBrick, Atom, Info } from 'lucide-react';
 import type { PhysicsEngine, PhysicsParams, GripType, TransmissionType, DrivetrainType } from '@/types';
 
 interface ControlsPanelProps {
@@ -43,6 +43,20 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
 
   return (
     <aside className="w-80 h-full bg-card border-l border-border p-4 pt-20 flex flex-col gap-6 z-10 shadow-lg overflow-y-auto">
+       <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Info className="w-5 h-5" />
+            Instructions
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="text-sm text-muted-foreground space-y-2">
+            <p><strong className='text-primary'>Drive:</strong> W, A, S, D</p>
+            <p><strong className='text-primary'>Handbrake:</strong> Space</p>
+            <p><strong className='text-primary'>Camera:</strong> Mouse</p>
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -53,22 +67,22 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="space-y-3">
-            <Label htmlFor="mass">Mass ({params.mass.toFixed(1)} kg)</Label>
+            <Label htmlFor="mass">Mass ({params.mass.toFixed(0)} kg)</Label>
             <Slider
               id="mass"
-              min={0.1}
+              min={100}
               max={5000}
-              step={0.1}
+              step={10}
               value={[params.mass]}
               onValueChange={handleSliderChange('mass')}
             />
           </div>
           <div className="space-y-3">
-            <Label htmlFor="power">Power ({params.power.toFixed(0)})</Label>
+            <Label htmlFor="power">Engine Force ({params.power.toFixed(0)})</Label>
             <Slider
               id="power"
-              min={0}
-              max={2500}
+              min={100}
+              max={5000}
               step={10}
               value={[params.power]}
               onValueChange={handleSliderChange('power')}
@@ -147,9 +161,9 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
             <Label htmlFor="suspension">Suspension Stiffness ({params.suspension.toFixed(2)})</Label>
             <Slider
               id="suspension"
-              min={0.1}
-              max={1}
-              step={0.01}
+              min={5}
+              max={100}
+              step={1}
               value={[params.suspension]}
               onValueChange={handleSliderChange('suspension')}
             />
@@ -183,7 +197,7 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
                     </button>
                   </TooltipTrigger>
                   <TooltipContent>
-                    <p>Ammo.js (Fallback)</p>
+                    <p>Ammo.js (Supports Vehicles)</p>
                   </TooltipContent>
                 </Tooltip>
                 
@@ -200,7 +214,7 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
                     </button>
                   </TooltipTrigger>
                   <TooltipContent>
-                    <p>PhysX (WASM)</p>
+                    <p>PhysX (WASM - No Vehicles)</p>
                   </TooltipContent>
                 </Tooltip>
               </div>
