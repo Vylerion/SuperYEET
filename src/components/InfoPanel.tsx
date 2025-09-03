@@ -36,8 +36,8 @@ const InfoPanel: FC<InfoPanelProps> = ({ onFileChange, selectedPart, isMapLoaded
     event.target.value = '';
   };
   
-  const panelClass = layout === 'horizontal' 
-    ? "w-80 h-full pt-20 border-r" 
+  const panelLayoutClass = layout === 'horizontal' 
+    ? "w-80 h-full flex-col pt-20 border-r" 
     : "w-full h-auto flex-row overflow-x-auto gap-4 p-2 pt-20 border-b";
   
   const cardClass = layout === 'horizontal' ? "" : "w-80 flex-shrink-0";
@@ -45,8 +45,8 @@ const InfoPanel: FC<InfoPanelProps> = ({ onFileChange, selectedPart, isMapLoaded
 
   return (
     <aside className={cn(
-        "bg-card border-border p-4 flex flex-col gap-6 z-10 shadow-lg",
-        panelClass
+        "bg-card border-border p-4 flex gap-6 z-10 shadow-lg",
+        panelLayoutClass
     )}>
       <Card className={cn(isMapLoaded ? 'border-green-500' : '', cardClass)}>
         <CardHeader>

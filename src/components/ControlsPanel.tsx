@@ -63,8 +63,8 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
     onParamsChange({ drivetrain: value });
   };
 
-  const panelClass = layout === 'horizontal' 
-    ? "w-80 h-full pt-20 border-l" 
+  const panelLayoutClass = layout === 'horizontal' 
+    ? "w-80 h-full flex-col pt-20 border-l" 
     : "w-full h-auto flex-row overflow-x-auto gap-4 p-2 pt-4 border-t";
 
   const cardClass = layout === 'horizontal' ? "" : "w-80 flex-shrink-0";
@@ -72,8 +72,8 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
 
   return (
     <aside className={cn(
-        "bg-card border-border p-4 flex flex-col gap-6 z-10 shadow-lg overflow-y-auto",
-        panelClass
+        "bg-card border-border p-4 flex gap-6 z-10 shadow-lg overflow-y-auto",
+        panelLayoutClass
     )}>
        <Card className={cardClass}>
         <CardHeader>
