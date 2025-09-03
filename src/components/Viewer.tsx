@@ -60,35 +60,47 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, onPartSel
 
     const scene = new THREE.Scene();
     sceneRef.current = scene;
-    scene.background = new THREE.Color(0xF0F8FF);
+    scene.background = new THREE.Color(0xDFE9F5);
+    scene.fog = new THREE.Fog(0xDFE9F5, 15, 40);
+
 
     const camera = new THREE.PerspectiveCamera(50, currentMount.clientWidth / currentMount.clientHeight, 0.1, 1000);
-    camera.position.set(5, 5, 5);
-    camera.lookAt(0, 0, 0);
+    camera.position.set(4, 3, 8);
+    camera.lookAt(0, 1, 0);
     cameraRef.current = camera;
     
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(currentMount.clientWidth, currentMount.clientHeight);
     renderer.setPixelRatio(window.devicePixelRatio);
     renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     rendererRef.current = renderer;
     currentMount.appendChild(renderer.domElement);
     
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
+    controls.maxPolarAngle = Math.PI / 2 - 0.1;
+    controls.minDistance = 2;
+    controls.maxDistance = 25;
+    controls.target.set(0, 1, 0);
     controlsRef.current = controls;
 
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
     scene.add(ambientLight);
 
-    const dirLight = new THREE.DirectionalLight(0xffffff, 1.8);
-    dirLight.position.set(10, 15, 5);
+    const dirLight = new THREE.DirectionalLight(0xffffff, 2.5);
+    dirLight.position.set(8, 10, 5);
     dirLight.castShadow = true;
-    dirLight.shadow.camera.top = 10;
-    dirLight.shadow.camera.bottom = -10;
-    dirLight.shadow.camera.left = -10;
-    dirLight.shadow.camera.right = 10;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    dirLight.shadow.camera.top = 20;
+    dirLight.shadow.camera.bottom = -20;
+    dirLight.shadow.camera.left = -20;
+    dirLight.shadow.camera.right = 20;
     scene.add(dirLight);
+    
+    const hemiLight = new THREE.HemisphereLight(0xffffbb, 0x080820, 0.8);
+    scene.add(hemiLight);
 
     const handleResize = () => {
         if (!mountRef.current || !rendererRef.current || !cameraRef.current) return;
@@ -181,8 +193,9 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, onPartSel
 
     let ground: THREE.Mesh;
     const setupGround = () => {
-        ground = new THREE.Mesh( new THREE.BoxGeometry(100, 1, 100), new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 0.8 }) );
-        ground.position.y = -0.5;
+        const groundMaterial = new THREE.MeshStandardMaterial({ color: 0x808080, roughness: 0.8, metalness: 0.2 });
+        ground = new THREE.Mesh( new THREE.PlaneGeometry(100, 100), groundMaterial );
+        ground.rotation.x = -Math.PI / 2;
         ground.receiveShadow = true;
         scene.add(ground);
     }
@@ -190,7 +203,8 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, onPartSel
     if (physicsEngine === 'physx' && physx) {
         physx.initPhysX();
         setupGround();
-        physx.createRigidBody({position: {x:0, y:-0.5, z:0}, quaternion: {x:0,y:0,z:0,w:1}}, {x: 50, y:0.5, z:50}, 0);
+        const groundQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0), -Math.PI/2);
+        physx.createRigidBody({position: {x:0, y:0, z:0}, quaternion: {x:groundQuat.x, y:groundQuat.y, z:groundQuat.z, w:groundQuat.w}}, {x: 50, y:50, z:0.1}, 0);
         physicsWorldRef.current = physx; // Store the module itself as the "world"
     } else if (physicsEngine === 'ammo' && ammo) {
         const collisionConfiguration = new ammo.btDefaultCollisionConfiguration();
@@ -203,10 +217,10 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, onPartSel
         physicsWorldRef.current = world;
 
         setupGround();
-        const groundShape = new ammo.btBoxShape(new ammo.btVector3(50, 0.5, 50));
+        const groundShape = new ammo.btBoxShape(new ammo.btVector3(50, 0.1, 50));
         const groundTransform = new ammo.btTransform();
         groundTransform.setIdentity();
-        groundTransform.setOrigin(new ammo.btVector3(0, -0.5, 0));
+        groundTransform.setOrigin(new ammo.btVector3(0, -0.1, 0));
         const groundBody = new ammo.btRigidBody(new ammo.btRigidBodyConstructionInfo(0, new ammo.btDefaultMotionState(groundTransform), groundShape, new ammo.btVector3(0, 0, 0)));
         world.addRigidBody(groundBody);
     }
@@ -317,6 +331,20 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, onPartSel
       
       new GLTFLoader().parse(event.target.result as ArrayBuffer, '', (gltf) => {
         const loadedModel = gltf.scene;
+        // Center and scale model
+        const box = new THREE.Box3().setFromObject(loadedModel);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        const scale = 3 / Math.max(size.x, size.y, size.z);
+
+        loadedModel.position.x += -center.x * scale;
+        loadedModel.position.y += -center.y * scale;
+        loadedModel.position.z += -center.z * scale;
+        loadedModel.scale.multiplyScalar(scale);
+
+        // Position model above the ground plane
+        loadedModel.position.y = size.y * scale / 2 + 0.5;
+
         loadedModel.traverse((child) => {
           if ((child as THREE.Mesh).isMesh) {
             child.castShadow = true;
@@ -361,7 +389,7 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, onPartSel
              object: hit,
              originalEmissive: (hit.material as THREE.MeshStandardMaterial).emissive.getHex()
          };
-         (hit.material as THREE.MeshStandardMaterial).emissive.setHex(0xE9967A);
+         (hit.material as THREE.MeshStandardMaterial).emissive.setHex(0xff8c00); // DarkOrange
       }
     };
     
@@ -416,7 +444,11 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, onPartSel
       )}
        {!file && !showOverlay && (
         <div className="absolute inset-0 flex items-center justify-center bg-background/80 z-10">
-          <p className="text-lg font-semibold text-muted-foreground">Please select a .glb file to begin</p>
+          <div className="flex flex-col items-center gap-4 text-center">
+             <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" className="text-muted-foreground/50"><path d="m21.73 18-8-14a2 2 0 0 0-3.46 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+            <p className="text-lg font-semibold text-muted-foreground">Please select a .glb file to begin</p>
+            <p className="text-sm text-muted-foreground max-w-xs">Use the left panel to load a 3D model. The simulation will start automatically.</p>
+          </div>
         </div>
        )}
     </div>

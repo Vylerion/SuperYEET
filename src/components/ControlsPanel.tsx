@@ -6,12 +6,13 @@ import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { Settings, ToyBrick, Atom } from 'lucide-react';
-import type { PhysicsEngine, PhysicsParams } from '@/types';
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { Settings, ToyBrick, Atom, Grip } from 'lucide-react';
+import type { PhysicsEngine, PhysicsParams, GripType } from '@/types';
 
 interface ControlsPanelProps {
   params: PhysicsParams;
-  onParamsChange: (params: PhysicsParams) => void;
+  onParamsChange: (params: Partial<PhysicsParams>) => void;
   physicsEngine: PhysicsEngine;
   onEngineChange: (engine: PhysicsEngine) => void;
   physxAvailable: boolean;
@@ -25,7 +26,11 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
   physxAvailable,
 }) => {
   const handleSliderChange = (key: keyof PhysicsParams) => (value: number[]) => {
-    onParamsChange({ ...params, [key]: value[0] });
+    onParamsChange({ [key]: value[0] });
+  };
+
+  const handleGripChange = (value: GripType) => {
+    onParamsChange({ grip: value });
   };
 
   return (
@@ -44,7 +49,7 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
             <Slider
               id="mass"
               min={0.1}
-              max={50}
+              max={5000}
               step={0.1}
               value={[params.mass]}
               onValueChange={handleSliderChange('mass')}
@@ -55,11 +60,40 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
             <Slider
               id="power"
               min={0}
-              max={100}
-              step={1}
+              max={2500}
+              step={10}
               value={[params.power]}
               onValueChange={handleSliderChange('power')}
             />
+          </div>
+          <div className="space-y-3">
+            <Label>Tire Grip</Label>
+            <RadioGroup onValueChange={handleGripChange} value={params.grip} className="grid grid-cols-2 gap-2">
+                <div>
+                    <RadioGroupItem value="slicks" id="slicks" className="peer sr-only" />
+                    <Label htmlFor="slicks" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
+                        Slicks
+                    </Label>
+                </div>
+                <div>
+                    <RadioGroupItem value="sport" id="sport" className="peer sr-only" />
+                    <Label htmlFor="sport" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
+                        Sport
+                    </Label>
+                </div>
+                <div>
+                    <RadioGroupItem value="standard" id="standard" className="peer sr-only" />
+                    <Label htmlFor="standard" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
+                        Standard
+                    </Label>
+                </div>
+                <div>
+                    <RadioGroupItem value="drift" id="drift" className="peer sr-only" />
+                    <Label htmlFor="drift" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
+                        Drift
+                    </Label>
+                </div>
+            </RadioGroup>
           </div>
           <div className="space-y-3">
             <Label htmlFor="suspension">Suspension Stiffness ({params.suspension.toFixed(2)})</Label>

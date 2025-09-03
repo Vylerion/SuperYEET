@@ -5,7 +5,7 @@ import { useState } from 'react';
 import Viewer from '@/components/Viewer';
 import ControlsPanel from '@/components/ControlsPanel';
 import InfoPanel from '@/components/InfoPanel';
-import type { PhysicsEngine, PhysicsParams, SelectedPart } from '@/types';
+import type { PhysicsEngine, PhysicsParams, SelectedPart, GripType } from '@/types';
 
 const ModelPhys: FC = () => {
   const [glbFile, setGlbFile] = useState<File | null>(null);
@@ -17,6 +17,7 @@ const ModelPhys: FC = () => {
     power: 10,
     suspension: 0.5,
     softness: 0.5,
+    grip: 'standard',
   });
 
   return (
