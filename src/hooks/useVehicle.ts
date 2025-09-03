@@ -59,15 +59,16 @@ export function useVehicle(ammo: any) {
     physicsWorld.addAction(newVehicle);
     
     // --- Wheels ---
-    // Sort wheels by their x position to ensure correct indexing
-    wheelMeshes.sort((a, b) => a.position.x - b.position.x);
-    
     const wheelAxis = new ammo.btVector3(-1, 0, 0); 
     const wheelDirection = new ammo.btVector3(0, -1, 0);
 
     wheelMeshes.forEach((wheelMesh, index) => {
-        const wheelPos = wheelMesh.position.clone().sub(chassisPos);
-        const wheelRadius = new THREE.Box3().setFromObject(wheelMesh).getSize(new THREE.Vector3()).y / 2;
+        const wheelPos = wheelMesh.position.clone();
+        
+        // Get wheel radius from geometry, not bounding box, to respect pivot point
+        wheelMesh.geometry.computeBoundingBox();
+        const wheelRadius = wheelMesh.geometry.boundingBox.max.y;
+
         const isFrontWheel = wheelPos.z > 0;
 
         const wheelInfo = newVehicle.addWheel(

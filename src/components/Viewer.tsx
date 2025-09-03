@@ -1,4 +1,3 @@
-
 'use client';
 import type { FC } from 'react';
 import React, { useRef, useEffect, useState } from 'react';
@@ -29,13 +28,6 @@ interface ViewerProps {
   engineLoadingProgress: number;
 }
 
-interface CaliperInfo {
-    mesh: THREE.Mesh;
-    initialRelativePos: THREE.Vector3;
-    wheelIndex: number;
-    isFront: boolean;
-}
-
 const GROUND_PLANE_NAME = 'default_ground_plane';
 
 const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsParams, vehicleControls, onPartSelect, onPhysxReady, onVehicleLoad, onAmmoError, onEngineLoadProgress, engineLoadingProgress }) => {
@@ -60,9 +52,6 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
   const physicsWorldRef = useRef<any>(null);
   const rigidBodiesRef = useRef<THREE.Mesh[]>([]);
   const clockRef = useRef(new THREE.Clock());
-  
-  const calipersRef = useRef<CaliperInfo[]>([]);
-
 
   const { vehicle, vehicleReady, createVehicle, updateVehicle, cleanupVehicle } = useVehicle(ammo);
   
@@ -320,7 +309,6 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
     
     cleanupVehicle();
     onVehicleLoad(false);
-    calipersRef.current = [];
 
     // Cleanup previous physics world
     if (physicsWorldRef.current) {
@@ -380,7 +368,6 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
     if (type === 'vehicle') {
         cleanupVehicle();
         onVehicleLoad(false);
-        calipersRef.current = [];
 
         const DETACHABLE_PARTS = ['door', 'bumper', 'hood', 'glass', 'engine'];
 
@@ -408,6 +395,9 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
         });
         
         if (physicsEngine === 'ammo' && ammo && createVehicle && vehicleParts.chassis && vehicleParts.wheels.length >= 2) {
+          // Sort wheels by their original X position to ensure correct indexing
+          vehicleParts.wheels.sort((a, b) => a.position.x - b.position.x);
+
           const chassisBody = createVehicle(physicsWorldRef.current, vehicleParts.chassis, vehicleParts.wheels, physicsParams);
           rigidBodiesRef.current.push(vehicleParts.chassis);
           rigidBodiesRef.current.push(...vehicleParts.wheels);
@@ -691,5 +681,3 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
 };
 
 export default Viewer;
-
-    
