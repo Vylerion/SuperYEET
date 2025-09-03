@@ -21,6 +21,12 @@ interface ViewerProps {
   onPhysxReady: () => void;
 }
 
+interface CaliperInfo {
+    mesh: THREE.Mesh;
+    initialRelativePos: THREE.Vector3;
+    wheelIndex: number;
+}
+
 const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleControls, onPartSelect, onPhysxReady }) => {
   const mountRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
@@ -45,6 +51,7 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
   const clockRef = useRef(new THREE.Clock());
   
   const engineStateRef = useRef<{ mesh: THREE.Mesh; initialRelativePos: THREE.Vector3; damaged: boolean } | null>(null);
+  const calipersRef = useRef<CaliperInfo[]>([]);
 
 
   const { vehicle, vehicleReady, createVehicle, updateVehicle } = useVehicle(ammo, engineDamaged);
@@ -179,6 +186,32 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
                         wheelMesh.position.set(wheelP.x(), wheelP.y(), wheelP.z());
                         wheelMesh.quaternion.set(wheelQ.x(), wheelQ.y(), wheelQ.z(), wheelQ.w());
                     }
+
+                    // Update caliper transform
+                    const caliperInfo = calipersRef.current.find(c => c.wheelIndex === i);
+                    if (caliperInfo) {
+                        const wheelTransform = vehicle.getWheelInfo(i).get_m_worldTransform();
+                        const wheelPosition = wheelTransform.getOrigin();
+                        const wheelRotation = wheelTransform.getRotation();
+
+                        // Decompose wheel rotation to isolate steering (yaw)
+                        const wheelQuatTHREE = new THREE.Quaternion(wheelRotation.x(), wheelRotation.y(), wheelRotation.z(), wheelRotation.w());
+                        const wheelEuler = new THREE.Euler().setFromQuaternion(wheelQuatTHREE, 'YZX');
+                        
+                        // Create a new quaternion with only the steering (Y-axis rotation)
+                        const steeringQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), wheelEuler.y);
+                        
+                        // Combine with chassis rotation
+                        const chassisQuat = new THREE.Quaternion(q.x(), q.y(), q.z(), q.w());
+                        const finalCaliperQuat = chassisQuat.multiply(steeringQuat);
+
+                        caliperInfo.mesh.position.set(wheelPosition.x(), wheelPosition.y(), wheelPosition.z());
+                        caliperInfo.mesh.quaternion.copy(finalCaliperQuat);
+                        
+                        // Re-apply initial offset from wheel center
+                        const offset = caliperInfo.initialRelativePos.clone().applyQuaternion(finalCaliperQuat);
+                        caliperInfo.mesh.position.add(offset);
+                    }
                 }
             }
             
@@ -260,6 +293,7 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
     
     setEngineDamaged(false);
     engineStateRef.current = null;
+    calipersRef.current = [];
 
     // Cleanup previous physics world
     if (physicsWorldRef.current) {
@@ -332,13 +366,14 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
   const createPhysicsBodiesForModel = (targetModel: THREE.Group) => {
     if (!physicsWorldRef.current || !targetModel || !ammo) return;
     rigidBodiesRef.current = [];
+    calipersRef.current = [];
     setEngineDamaged(false);
     engineStateRef.current = null;
 
     const DETACHABLE_PARTS = ['door', 'bumper', 'hood', 'glass'];
 
     // Separate vehicle parts from other parts
-    const vehicleParts: { chassis?: THREE.Mesh, wheels: THREE.Mesh[], engine?: THREE.Mesh, detachable: THREE.Mesh[] } = { wheels: [], detachable: [] };
+    const vehicleParts: { chassis?: THREE.Mesh, wheels: THREE.Mesh[], engine?: THREE.Mesh, detachable: THREE.Mesh[], calipers: THREE.Mesh[] } = { wheels: [], detachable: [], calipers: [] };
     const otherParts: THREE.Mesh[] = [];
 
     targetModel.traverse((child) => {
@@ -347,6 +382,8 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
         const name = mesh.name.toLowerCase();
         if (name.includes('wheel')) {
             vehicleParts.wheels.push(mesh);
+        } else if (name.includes('caliper')) {
+            vehicleParts.calipers.push(mesh);
         } else if (name.includes('chassis') || name.includes('body')) {
             if (!vehicleParts.chassis) vehicleParts.chassis = mesh;
             else otherParts.push(mesh);
@@ -367,6 +404,25 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
       const chassisBody = createVehicle(physicsWorldRef.current, vehicleParts.chassis, vehicleParts.wheels, physicsParams);
       rigidBodiesRef.current.push(vehicleParts.chassis);
       rigidBodiesRef.current.push(...vehicleParts.wheels);
+
+      // Handle calipers
+      for (const caliper of vehicleParts.calipers) {
+          // Find the closest wheel
+          let closestWheel: THREE.Mesh | null = null;
+          let minDistance = Infinity;
+          for (const wheel of vehicleParts.wheels) {
+              const distance = caliper.position.distanceTo(wheel.position);
+              if (distance < minDistance) {
+                  minDistance = distance;
+                  closestWheel = wheel;
+              }
+          }
+          if (closestWheel && closestWheel.userData.wheelIndex !== undefined) {
+              const wheelIndex = closestWheel.userData.wheelIndex;
+              const initialRelativePos = caliper.position.clone().sub(closestWheel.position);
+              calipersRef.current.push({ mesh: caliper, initialRelativePos, wheelIndex });
+          }
+      }
 
       if (vehicleParts.engine) {
           const engineMass = 50; // Give engine a fixed mass
@@ -403,6 +459,7 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
       if (vehicleParts.engine) otherParts.push(vehicleParts.engine);
       otherParts.push(...vehicleParts.wheels);
       otherParts.push(...vehicleParts.detachable);
+      otherParts.push(...vehicleParts.calipers);
       createGenericPhysicsBodies(otherParts);
     }
   }
@@ -578,6 +635,7 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
             else if (name.toLowerCase().startsWith('soft')) type = 'soft';
             else if (part.userData.isDetachable) type = 'detachable';
             else if (part.userData.isEngine) type = 'engine';
+            else if (name.toLowerCase().includes('caliper')) type = 'caliper';
             else if (part.userData.physicsBody || part.userData.physicsId !== undefined) type = 'rigid';
             
             const body = part.userData.physicsBody;

@@ -27,6 +27,7 @@ For the vehicle simulation to work, the application needs to identify the main b
 -   **Chassis**: The main body of the vehicle should contain `chassis` or `body` in its name (e.g., `car_chassis`, `truck_body`). The first mesh found with this name will be treated as the main vehicle body.
 -   **Wheels**: Any mesh with `wheel` in its name will be treated as a wheel (e.g., `wheel_front_left`, `rear_wheel_right`). The application will automatically detect their positions relative to the chassis and set up the suspension and drive system.
 -   **Engine**: A part named with `engine` (e.g., `car_engine`) will be monitored for damage. If it is displaced from its starting position due to a collision, the vehicle will be immobilized.
+-   **Brake Calipers (Visual Only)**: To have front brake calipers that turn with the wheels but do not spin, name them `caliper_front_left` and `caliper_front_right`. The application will automatically handle their positioning and rotation. They do not have physics bodies.
 
 ### Detachable & Breakable Parts (Ammo.js Only)
 
