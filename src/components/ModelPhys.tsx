@@ -9,11 +9,14 @@ import type { PhysicsEngine, PhysicsParams, SelectedPart, KeyBindings } from '@/
 import { useKeyboardControls } from '@/hooks/useKeyboardControls';
 
 const ModelPhys: FC = () => {
-  const [glbFile, setGlbFile] = useState<File | null>(null);
+  const [mapFile, setMapFile] = useState<File | null>(null);
+  const [vehicleFile, setVehicleFile] = useState<File | null>(null);
+
   const [selectedPart, setSelectedPart] = useState<SelectedPart | null>(null);
   const [physicsEngine, setPhysicsEngine] = useState<PhysicsEngine>('ammo');
   const [physxAvailable, setPhysxAvailable] = useState(false);
   const [isVehicleLoaded, setIsVehicleLoaded] = useState(false);
+  const [isMapLoaded, setIsMapLoaded] = useState(false);
 
   const [physicsParams, setPhysicsParams] = useState<PhysicsParams>({
     mass: 1200,
@@ -38,6 +41,18 @@ const ModelPhys: FC = () => {
     setPhysicsParams(prevParams => ({ ...prevParams, ...newParams }));
   };
 
+  const handleFileChange = (file: File, type: 'map' | 'vehicle') => {
+    if (type === 'map') {
+      setMapFile(file);
+      setIsMapLoaded(true);
+      // Reset vehicle when new map is loaded
+      setVehicleFile(null);
+      setIsVehicleLoaded(false);
+    } else {
+      setVehicleFile(file);
+    }
+  };
+
   return (
     <div className="flex h-screen w-screen bg-background text-foreground font-body overflow-hidden">
       <header className="absolute top-0 left-0 right-0 z-20 flex items-center justify-center p-4">
@@ -45,13 +60,15 @@ const ModelPhys: FC = () => {
       </header>
       
       <InfoPanel 
-        onFileChange={setGlbFile} 
+        onFileChange={handleFileChange} 
         selectedPart={selectedPart} 
+        isMapLoaded={isMapLoaded}
       />
       
       <main className="flex-1 h-full relative">
         <Viewer
-          file={glbFile}
+          mapFile={mapFile}
+          vehicleFile={vehicleFile}
           physicsEngine={physicsEngine}
           physicsParams={physicsParams}
           vehicleControls={vehicleControls}
