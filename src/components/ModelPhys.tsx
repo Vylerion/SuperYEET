@@ -59,9 +59,9 @@ const ModelPhys: FC = () => {
     if (physxAvailable) {
       setPhysicsEngine('physx');
       toast({
-        title: 'Ammo.js Failed',
-        description: 'Switched to PhysX engine as a fallback.',
-        variant: 'default',
+        title: 'Ammo.js Failed to Load',
+        description: 'Switched to PhysX engine as a fallback. Please ensure ammo.wasm.wasm is in /public/ammo/.',
+        variant: 'destructive',
       });
     }
   };

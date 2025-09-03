@@ -60,7 +60,7 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
   const calipersRef = useRef<CaliperInfo[]>([]);
 
 
-  const { vehicle, vehicleReady, createVehicle, updateVehicle } = useVehicle(ammo, engineDamaged);
+  const { vehicle, vehicleReady, createVehicle, updateVehicle, cleanupVehicle } = useVehicle(ammo);
   const { createBreakableConstraint } = useConstraints(ammo);
 
   // Notify parent component if PhysX is available
@@ -85,9 +85,9 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
   // Update vehicle physics based on params
   useEffect(() => {
       if (vehicleReady && vehicle && updateVehicle) {
-          updateVehicle(physicsParams, vehicleControls);
+          updateVehicle(physicsParams, vehicleControls, engineDamaged);
       }
-  }, [physicsParams, vehicleControls, vehicleReady, vehicle, updateVehicle])
+  }, [physicsParams, vehicleControls, vehicleReady, vehicle, updateVehicle, engineDamaged])
 
   // Initialize Three.js scene, camera, renderer, and controls
   useEffect(() => {
@@ -302,6 +302,7 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
     const scene = sceneRef.current;
     if (!scene) return;
     
+    cleanupVehicle();
     onVehicleLoad(false);
     setEngineDamaged(false);
     engineStateRef.current = null;
@@ -358,6 +359,7 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
     if (!physicsWorldRef.current || !targetModel || !(ammo || physx)) return;
 
     if (type === 'vehicle') {
+        cleanupVehicle();
         onVehicleLoad(false);
         setEngineDamaged(false);
         engineStateRef.current = null;
@@ -580,7 +582,6 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
           if(type === 'vehicle') setVehicleModel(loadedModel);
 
           setLoading(prev => ({...prev, [type]: false}));
-          toast({ title: `${type === 'map' ? 'Map' : 'Vehicle'} Loaded`, description: `Ready to simulate.` });
         }, (error) => {
           console.error(error);
           toast({ variant: 'destructive', title: 'Loading Error', description: `Could not load the ${type} GLB file.` });
@@ -672,13 +673,13 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
   }, [mapModel, vehicleModel, onPartSelect, physicsEngine, physicsParams.mass, vehicle, vehicleReady, ammo, physx]);
   
   const engineInitializing = (physicsEngine === 'ammo' && !ammoLoaded && !ammoError) || (physicsEngine === 'physx' && physxIsAvailable === null && !physxError);
-  const showLoading = loading.map || loading.vehicle;
-  const showInitialMessage = !mapFile;
+  const showLoadingOverlay = loading.map || loading.vehicle || (engineInitializing && !mapFile);
+  const showInitialMessage = !mapFile && !loading.map && !engineInitializing;
   const showAmmoError = physicsEngine === 'ammo' && ammoError;
 
   return (
     <div ref={mountRef} className="w-full h-full relative cursor-grab active:cursor-grabbing">
-      {(showLoading || engineInitializing || showInitialMessage || showAmmoError) && (
+      {(showLoadingOverlay || showInitialMessage || showAmmoError) && (
         <div className="absolute inset-0 flex items-center justify-center bg-background/80 z-10 p-4">
           <div className="text-center space-y-4 max-w-md">
             {showAmmoError ? (

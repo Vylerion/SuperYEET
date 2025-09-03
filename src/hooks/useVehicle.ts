@@ -16,7 +16,7 @@ const GRIP_MAP: Record<GripType, number> = {
   drift: 0.6
 };
 
-export function useVehicle(ammo: any, engineDamaged: boolean) {
+export function useVehicle(ammo: any) {
   const [vehicle, setVehicle] = useState<any>(null);
   const [vehicleReady, setVehicleReady] = useState(false);
   
@@ -96,7 +96,7 @@ export function useVehicle(ammo: any, engineDamaged: boolean) {
 
   }, [ammo]);
 
-  const updateVehicle = useCallback((params: PhysicsParams, controls: VehicleControls) => {
+  const updateVehicle = useCallback((params: PhysicsParams, controls: VehicleControls, engineDamaged: boolean) => {
     if (!vehicle || !vehicleReady) return;
 
     const { power, grip, drivetrain, suspension } = params;
@@ -150,7 +150,12 @@ export function useVehicle(ammo: any, engineDamaged: boolean) {
         wheelInfo.set_m_suspensionStiffness(suspension);
         wheelInfo.set_m_frictionSlip(GRIP_MAP[grip] * (handbrake > 0 && !isFront ? 0.3 : 1));
     }
-  }, [vehicle, vehicleReady, steeringValue, engineDamaged]);
+  }, [vehicle, vehicleReady, steeringValue]);
   
-  return { vehicle, vehicleReady, createVehicle, updateVehicle };
+  const cleanupVehicle = useCallback(() => {
+    setVehicle(null);
+    setVehicleReady(false);
+  }, []);
+
+  return { vehicle, vehicleReady, createVehicle, updateVehicle, cleanupVehicle };
 }
