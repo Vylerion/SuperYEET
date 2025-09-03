@@ -100,11 +100,20 @@ export function useVehicle(ammo: any, engineDamaged: boolean) {
     const { throttle, brake, steering, handbrake } = controls;
     
     let newSteering = currentSteering;
-    if (steering > 0) newSteering = Math.min(newSteering + STEERING_INCREMENT, STEERING_CLAMP);
-    else if (steering < 0) newSteering = Math.max(newSteering - STEERING_INCREMENT, -STEERING_CLAMP);
-    else { // gradually return to 0
-        if(newSteering > 0) newSteering = Math.max(0, newSteering - STEERING_INCREMENT);
-        else if (newSteering < 0) newSteering = Math.min(0, newSteering + STEERING_INCREMENT);
+    if (steering !== 0) {
+      // The user is actively steering
+      newSteering += STEERING_INCREMENT * steering; // steering is 1 or -1
+      if (newSteering > STEERING_CLAMP) newSteering = STEERING_CLAMP;
+      if (newSteering < -STEERING_CLAMP) newSteering = -STEERING_CLAMP;
+    } else {
+      // The user is not pressing left or right, so smoothly return to center
+      if (newSteering > STEERING_INCREMENT) {
+        newSteering -= STEERING_INCREMENT;
+      } else if (newSteering < -STEERING_INCREMENT) {
+        newSteering += STEERING_INCREMENT;
+      } else {
+        newSteering = 0;
+      }
     }
     setCurrentSteering(newSteering);
 

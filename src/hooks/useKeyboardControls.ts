@@ -51,6 +51,7 @@ export function useKeyboardControls(keyBindings: KeyBindings): VehicleControls {
         const newControls = { ...prev };
         if (action === 'forward') newControls.throttle = 0;
         if (action === 'backward') newControls.brake = 0;
+        // Check which key was released before resetting steering
         if (action === 'left' && newControls.steering > 0) newControls.steering = 0;
         if (action === 'right' && newControls.steering < 0) newControls.steering = 0;
         if (action === 'handbrake') newControls.handbrake = 0;
