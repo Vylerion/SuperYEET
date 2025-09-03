@@ -5,15 +5,17 @@ import { useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Upload, Car, Map as MapIcon } from 'lucide-react';
-import type { SelectedPart } from '@/types';
+import type { SelectedPart, Layout } from '@/types';
+import { cn } from '@/lib/utils';
 
 interface InfoPanelProps {
   onFileChange: (file: File, type: 'map' | 'vehicle') => void;
   selectedPart: SelectedPart | null;
   isMapLoaded: boolean;
+  layout: Layout;
 }
 
-const InfoPanel: FC<InfoPanelProps> = ({ onFileChange, selectedPart, isMapLoaded }) => {
+const InfoPanel: FC<InfoPanelProps> = ({ onFileChange, selectedPart, isMapLoaded, layout }) => {
   const mapInputRef = useRef<HTMLInputElement>(null);
   const vehicleInputRef = useRef<HTMLInputElement>(null);
 
@@ -33,10 +35,20 @@ const InfoPanel: FC<InfoPanelProps> = ({ onFileChange, selectedPart, isMapLoaded
     // Reset the input value to allow re-uploading the same file
     event.target.value = '';
   };
+  
+  const panelClass = layout === 'horizontal' 
+    ? "w-80 h-full pt-20 border-r" 
+    : "w-full h-auto flex-row overflow-x-auto gap-4 p-2 pt-20 border-b";
+  
+  const cardClass = layout === 'horizontal' ? "" : "w-80 flex-shrink-0";
+
 
   return (
-    <aside className="w-80 h-full bg-card border-r border-border p-4 pt-20 flex flex-col gap-6 z-10 shadow-lg">
-      <Card className={isMapLoaded ? 'border-green-500' : ''}>
+    <aside className={cn(
+        "bg-card border-border p-4 flex flex-col gap-6 z-10 shadow-lg",
+        panelClass
+    )}>
+      <Card className={cn(isMapLoaded ? 'border-green-500' : '', cardClass)}>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <MapIcon className="w-5 h-5" />
@@ -58,7 +70,7 @@ const InfoPanel: FC<InfoPanelProps> = ({ onFileChange, selectedPart, isMapLoaded
         </CardContent>
       </Card>
       
-      <Card className="flex-grow">
+      <Card className={cn("flex-grow", cardClass)}>
         <CardHeader>
           <CardTitle>Part Information</CardTitle>
           <CardDescription>Click on a part in the viewer.</CardDescription>
@@ -77,7 +89,7 @@ const InfoPanel: FC<InfoPanelProps> = ({ onFileChange, selectedPart, isMapLoaded
       </Card>
       
        {isMapLoaded && (
-        <Card>
+        <Card className={cardClass}>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Car className="w-5 h-5" />

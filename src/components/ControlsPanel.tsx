@@ -10,9 +10,10 @@ import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { Settings, ToyBrick, Atom, Info, Gamepad2 } from 'lucide-react';
-import type { PhysicsEngine, PhysicsParams, GripType, TransmissionType, DrivetrainType, KeyBindings } from '@/types';
+import { Settings, ToyBrick, Atom, Info, Gamepad2, Sun, Moon, Layout as LayoutIcon } from 'lucide-react';
+import type { PhysicsEngine, PhysicsParams, GripType, TransmissionType, DrivetrainType, KeyBindings, Layout, Theme } from '@/types';
 import { ControlsCustomizationSheet } from './ControlsCustomizationSheet';
+import { cn } from '@/lib/utils';
 
 
 interface ControlsPanelProps {
@@ -24,6 +25,10 @@ interface ControlsPanelProps {
   keyBindings: KeyBindings;
   onKeyBindingsChange: (bindings: KeyBindings) => void;
   isVehicleLoaded: boolean;
+  layout: Layout;
+  onLayoutChange: (layout: Layout) => void;
+  theme: Theme;
+  onThemeChange: (theme: Theme) => void;
 }
 
 const ControlsPanel: FC<ControlsPanelProps> = ({
@@ -35,6 +40,10 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
   keyBindings,
   onKeyBindingsChange,
   isVehicleLoaded,
+  layout,
+  onLayoutChange,
+  theme,
+  onThemeChange,
 }) => {
   const [isSheetOpen, setIsSheetOpen] = useState(false);
 
@@ -54,9 +63,19 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
     onParamsChange({ drivetrain: value });
   };
 
+  const panelClass = layout === 'horizontal' 
+    ? "w-80 h-full pt-20 border-l" 
+    : "w-full h-auto flex-row overflow-x-auto gap-4 p-2 pt-4 border-t";
+
+  const cardClass = layout === 'horizontal' ? "" : "w-80 flex-shrink-0";
+
+
   return (
-    <aside className="w-80 h-full bg-card border-l border-border p-4 pt-20 flex flex-col gap-6 z-10 shadow-lg overflow-y-auto">
-       <Card>
+    <aside className={cn(
+        "bg-card border-border p-4 flex flex-col gap-6 z-10 shadow-lg overflow-y-auto",
+        panelClass
+    )}>
+       <Card className={cardClass}>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Info className="w-5 h-5" />
@@ -70,7 +89,42 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
         </CardContent>
       </Card>
       
-      <Card>
+      <Card className={cardClass}>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Settings className="w-5 h-5" />
+            UI & Layout
+          </CardTitle>
+          <CardDescription>Customize the look and feel.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between">
+            <Label htmlFor="theme-switch" className="flex items-center gap-2">
+              <Sun className="w-5 h-5 transition-transform duration-500 rotate-0 scale-100 dark:-rotate-90 dark:scale-0"/>
+              <Moon className="w-5 h-5 absolute transition-transform duration-500 rotate-90 scale-0 dark:rotate-0 dark:scale-100"/>
+              <span className="ml-8">Theme</span>
+            </Label>
+            <Switch
+              id="theme-switch"
+              checked={theme === 'dark'}
+              onCheckedChange={(checked) => onThemeChange(checked ? 'dark' : 'light')}
+            />
+          </div>
+          <div className="flex items-center justify-between">
+            <Label htmlFor="layout-switch" className="flex items-center gap-2">
+              <LayoutIcon className="w-5 h-5"/>
+              <span>Layout</span>
+            </Label>
+            <Switch
+              id="layout-switch"
+              checked={layout === 'vertical'}
+              onCheckedChange={(checked) => onLayoutChange(checked ? 'vertical' : 'horizontal')}
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className={cardClass}>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Settings className="w-5 h-5" />
@@ -195,7 +249,7 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className={cardClass}>
         <CardHeader>
             <CardTitle className="flex items-center gap-2">
                 <Gamepad2 className="w-5 h-5" />
@@ -210,7 +264,7 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
       </Card>
       
       {physxAvailable && (
-        <Card>
+        <Card className={cardClass}>
           <CardHeader>
             <CardTitle>Physics Engine</CardTitle>
           </CardHeader>

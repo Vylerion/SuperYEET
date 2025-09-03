@@ -5,9 +5,10 @@ import { useState, useEffect } from 'react';
 import Viewer from '@/components/Viewer';
 import ControlsPanel from '@/components/ControlsPanel';
 import InfoPanel from '@/components/InfoPanel';
-import type { PhysicsEngine, PhysicsParams, SelectedPart, KeyBindings } from '@/types';
+import type { PhysicsEngine, PhysicsParams, SelectedPart, KeyBindings, Layout, Theme } from '@/types';
 import { useKeyboardControls } from '@/hooks/useKeyboardControls';
 import { useToast } from "@/hooks/use-toast";
+import { cn } from '@/lib/utils';
 
 const ModelPhys: FC = () => {
   const [mapFile, setMapFile] = useState<File | null>(null);
@@ -36,8 +37,16 @@ const ModelPhys: FC = () => {
     right: 'd',
     handbrake: ' ',
   });
+  
+  const [layout, setLayout] = useState<Layout>('horizontal');
+  const [theme, setTheme] = useState<Theme>('light');
 
   const vehicleControls = useKeyboardControls(keyBindings);
+
+  useEffect(() => {
+    document.documentElement.classList.remove('light', 'dark');
+    document.documentElement.classList.add(theme);
+  }, [theme]);
 
   const handleParamsChange = (newParams: Partial<PhysicsParams>) => {
     setPhysicsParams(prevParams => ({ ...prevParams, ...newParams }));
@@ -67,8 +76,12 @@ const ModelPhys: FC = () => {
   };
 
   return (
-    <div className="flex h-screen w-screen bg-background text-foreground font-body overflow-hidden">
-      <header className="absolute top-0 left-0 right-0 z-20 flex items-center justify-center p-4">
+    <div className={cn(
+        "w-screen h-screen bg-background text-foreground font-body overflow-hidden",
+        "flex",
+        layout === 'horizontal' ? "flex-row" : "flex-col"
+    )}>
+      <header className="absolute top-0 left-0 right-0 z-20 flex items-center justify-center p-4 bg-transparent pointer-events-none">
         <h1 className="text-2xl font-bold font-headline text-primary">ModelPhys</h1>
       </header>
       
@@ -76,9 +89,10 @@ const ModelPhys: FC = () => {
         onFileChange={handleFileChange} 
         selectedPart={selectedPart} 
         isMapLoaded={isMapLoaded}
+        layout={layout}
       />
       
-      <main className="flex-1 h-full relative">
+      <main className="flex-1 h-full w-full relative">
         <Viewer
           mapFile={mapFile}
           vehicleFile={vehicleFile}
@@ -101,6 +115,10 @@ const ModelPhys: FC = () => {
         keyBindings={keyBindings}
         onKeyBindingsChange={setKeyBindings}
         isVehicleLoaded={isVehicleLoaded}
+        layout={layout}
+        onLayoutChange={setLayout}
+        theme={theme}
+        onThemeChange={setTheme}
       />
     </div>
   );

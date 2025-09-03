@@ -34,3 +34,6 @@ export type KeyBindings = {
   right: string;
   handbrake: string;
 };
+
+export type Layout = 'horizontal' | 'vertical';
+export type Theme = 'light' | 'dark';
