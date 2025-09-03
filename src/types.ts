@@ -16,7 +16,7 @@ export type PhysicsParams = {
 
 export type SelectedPart = {
   name: string;
-  type: 'rigid' | 'soft' | 'wheel' | 'detachable' | 'chassis' | 'engine' | 'caliper' | 'other';
+  type: 'rigid' | 'soft' | 'wheel' | 'chassis' | 'other';
   mass: number;
 };
 

@@ -1,3 +1,4 @@
+
 'use client';
 import type { FC } from 'react';
 import React, { useRef, useEffect, useState } from 'react';
@@ -8,7 +9,6 @@ import { useToast } from "@/hooks/use-toast";
 import { useAmmo } from '@/hooks/useAmmo';
 import { usePhysX } from '@/hooks/usePhysX';
 import { useVehicle } from '@/hooks/useVehicle';
-import { useConstraints } from '@/hooks/useConstraints';
 import type { PhysicsEngine, PhysicsParams, SelectedPart, VehicleControls } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AlertCircle, Upload } from 'lucide-react';
@@ -261,8 +261,9 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
         // Remove from Three.js scene
         scene.remove(ground);
         // Remove from physics world
-        if (ground.userData.physicsBody && physicsWorldRef.current) {
+        if (ground.userData.physicsBody && physicsWorldRef.current && physicsWorldRef.current.removeRigidBody) {
             physicsWorldRef.current.removeRigidBody(ground.userData.physicsBody);
+            ammo.destroy(ground.userData.physicsBody);
         }
     }
   };
@@ -312,7 +313,7 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
 
     // Cleanup previous physics world
     if (physicsWorldRef.current) {
-      if (physicsEngine === 'ammo' && physx) physx.cleanupPhysX();
+      if (physicsEngine === 'physx' && physx) physx.cleanupPhysX();
       // Proper Ammo.js cleanup
       if(physicsEngine === 'ammo' && ammo) {
           // This is complex, involves iterating through constraints, bodies etc.
@@ -369,26 +370,19 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
         cleanupVehicle();
         onVehicleLoad(false);
 
-        const DETACHABLE_PARTS = ['door', 'bumper', 'hood', 'glass', 'engine'];
-
-        const vehicleParts: { chassis?: THREE.Mesh, wheels: THREE.Mesh[], other: THREE.Mesh[], calipers: THREE.Mesh[] } = { wheels: [], other: [], calipers: [] };
+        const vehicleParts: { chassis?: THREE.Mesh, wheels: THREE.Mesh[], other: THREE.Mesh[] } = { wheels: [], other: [] };
 
         targetModel.traverse((child) => {
           if ((child as THREE.Mesh).isMesh) {
             const mesh = child as THREE.Mesh;
             mesh.userData.isVehiclePart = true;
             const name = mesh.name.toLowerCase();
-            if (name.includes('wheel')) {
+
+            if (!vehicleParts.chassis && (name.includes('chassis') || name.includes('body'))) {
+              vehicleParts.chassis = mesh;
+            } else if (name.includes('wheel')) {
                 vehicleParts.wheels.push(mesh);
-            } else if (name.includes('caliper')) {
-                vehicleParts.calipers.push(mesh);
-            } else if (name.includes('chassis') || name.includes('body')) {
-                if (!vehicleParts.chassis) vehicleParts.chassis = mesh;
-                else vehicleParts.other.push(mesh);
-            } else if (DETACHABLE_PARTS.some(partName => name.includes(partName))) {
-                vehicleParts.other.push(mesh);
-            }
-            else {
+            } else {
                 vehicleParts.other.push(mesh);
             }
           }
@@ -396,6 +390,7 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
         
         if (physicsEngine === 'ammo' && ammo && createVehicle && vehicleParts.chassis && vehicleParts.wheels.length >= 2) {
           // Sort wheels by their original X position to ensure correct indexing
+          const vehicleRoot = vehicleParts.chassis.parent || targetModel;
           vehicleParts.wheels.sort((a, b) => a.position.x - b.position.x);
 
           const chassisBody = createVehicle(physicsWorldRef.current, vehicleParts.chassis, vehicleParts.wheels, physicsParams);
@@ -404,13 +399,12 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
 
           // Attach other parts visually
           if (chassisBody) {
-              const allOtherParts = [...vehicleParts.other, ...vehicleParts.calipers];
-              allOtherParts.forEach(part => {
+              vehicleParts.other.forEach(part => {
                   (vehicleParts.chassis as THREE.Mesh).attach(part);
               });
           }
         } else { 
-          const allMeshes = [vehicleParts.chassis, ...vehicleParts.wheels, ...vehicleParts.other, ...vehicleParts.calipers].filter(Boolean) as THREE.Mesh[];
+          const allMeshes = [vehicleParts.chassis, ...vehicleParts.wheels, ...vehicleParts.other].filter(Boolean) as THREE.Mesh[];
           createGenericPhysicsBodies(allMeshes, true);
         }
     } else if (type === 'map') {
@@ -423,14 +417,37 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
   }
 
   const createGenericPhysicsBody = (mesh: THREE.Mesh, mass: number): any | null => {
-      if (!physicsWorldRef.current || !ammo) return null;
+      if (!physicsWorldRef.current || !(ammo || physx)) return null;
       const name = mesh.name.toLowerCase();
 
-      if (physicsEngine === 'ammo') {
+      // Ensure the mesh has a geometry and it is indexed
+      if (!mesh.geometry || !mesh.geometry.index) {
+          const nonIndexedGeom = mesh.geometry;
+          const indexedGeom = new THREE.BufferGeometry();
+          indexedGeom.setAttribute('position', nonIndexedGeom.getAttribute('position'));
+          if (nonIndexedGeom.getAttribute('normal')) {
+              indexedGeom.setAttribute('normal', nonIndexedGeom.getAttribute('normal'));
+          }
+          if (nonIndexedGeom.getAttribute('uv')) {
+              indexedGeom.setAttribute('uv', nonIndexedGeom.getAttribute('uv'));
+          }
+          const indices = new Uint32Array(nonIndexedGeom.getAttribute('position').count);
+          for (let i = 0; i < indices.length; i++) {
+              indices[i] = i;
+          }
+          indexedGeom.setIndex(new THREE.BufferAttribute(indices, 1));
+          mesh.geometry = indexedGeom;
+      }
+
+      if (physicsEngine === 'ammo' && ammo) {
           const transform = new ammo.btTransform();
           transform.setIdentity();
-          transform.setOrigin(new ammo.btVector3(mesh.position.x, mesh.position.y, mesh.position.z));
-          transform.setRotation(new ammo.btQuaternion(mesh.quaternion.x, mesh.quaternion.y, mesh.quaternion.z, mesh.quaternion.w));
+          const worldPos = new THREE.Vector3();
+          const worldQuat = new THREE.Quaternion();
+          mesh.getWorldPosition(worldPos);
+          mesh.getWorldQuaternion(worldQuat);
+          transform.setOrigin(new ammo.btVector3(worldPos.x, worldPos.y, worldPos.z));
+          transform.setRotation(new ammo.btQuaternion(worldQuat.x, worldQuat.y, worldQuat.z, worldQuat.w));
           
           let body;
           if (name.startsWith('soft_')) {
@@ -445,13 +462,30 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
               const sbConfig = softBody.get_m_cfg();
               sbConfig.set_viterations(40);
               sbConfig.set_piterations(40);
-              sbConfig.set_kDP(1 - physicsParams.softness);
+              sbConfig.set_kDP(1 - physicsParams.softness); // Apply softness
               softBody.setTotalMass(mass, true);
               softBody.setPose(true, false);
               physicsWorldRef.current.addSoftBody(softBody, 1, -1);
               body = softBody;
           } else {
-              const shape = new ammo.btBoxShape(new THREE.Box3().setFromObject(mesh).getSize(new THREE.Vector3()).multiplyScalar(0.5));
+              const shape = new ammo.btConvexTriangleMeshShape(new ammo.btTriangleMesh(true, true), true);
+              const triangleMesh = shape.getMeshInterface();
+              const geometry = mesh.geometry;
+              const position = geometry.attributes.position;
+              const index = geometry.index;
+              for (let i = 0; i < index.count; i += 3) {
+                  const i0 = index.getX(i);
+                  const i1 = index.getX(i+1);
+                  const i2 = index.getX(i+2);
+                  triangleMesh.addTriangle(
+                      new ammo.btVector3(position.getX(i0), position.getY(i0), position.getZ(i0)),
+                      new ammo.btVector3(position.getX(i1), position.getY(i1), position.getZ(i1)),
+                      new ammo.btVector3(position.getX(i2), position.getY(i2), position.getZ(i2)),
+                      false
+                  );
+              }
+              shape.recalcLocalAabb();
+
               const localInertia = new ammo.btVector3(0, 0, 0);
               if (mass > 0) shape.calculateLocalInertia(mass, localInertia);
               
@@ -470,7 +504,7 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
 
   const createGenericPhysicsBodies = (meshes: THREE.Mesh[], isDynamic: boolean) => {
       for(const mesh of meshes) {
-        const mass = isDynamic ? (physicsParams.mass / 10) : 0;
+        const mass = isDynamic ? physicsParams.mass : 0; // Use the full mass from params
         if (physicsEngine === 'physx' && physx) {
             const worldPos = new THREE.Vector3();
             const worldQuat = new THREE.Quaternion();
@@ -508,7 +542,10 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
 
           if (type === 'vehicle') {
               // Reset old vehicle
-              if (vehicleModel) scene.remove(vehicleModel);
+              if (vehicleModel) {
+                  scene.remove(vehicleModel);
+                  cleanupVehicle(); // Full cleanup
+              }
               setVehicleModel(null);
               // Center and scale vehicle model
               const box = new THREE.Box3().setFromObject(loadedModel);
@@ -516,9 +553,7 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
               const center = box.getCenter(new THREE.Vector3());
               const scale = 4 / Math.max(size.x, size.y, size.z);
               loadedModel.scale.multiplyScalar(scale);
-              loadedModel.position.x -= center.x * scale;
-              loadedModel.position.y -= center.y * scale;
-              loadedModel.position.z -= center.z * scale;
+              loadedModel.position.sub(center.multiplyScalar(scale));
               loadedModel.position.y += 1.0;
           }
 
@@ -597,9 +632,6 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
             if(part.userData.isChassis) type = 'chassis';
             else if (part.userData.wheelIndex !== undefined) type = 'wheel';
             else if (name.toLowerCase().startsWith('soft')) type = 'soft';
-            else if (part.userData.isDetachable) type = 'detachable';
-            else if (part.userData.isEngine) type = 'engine';
-            else if (name.toLowerCase().includes('caliper')) type = 'caliper';
             else if (part.userData.physicsBody || part.userData.physicsId !== undefined) type = 'rigid';
             
             const body = part.userData.physicsBody;
