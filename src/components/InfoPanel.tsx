@@ -38,7 +38,7 @@ const InfoPanel: FC<InfoPanelProps> = ({ onFileChange, selectedPart, isMapLoaded
   
   const panelLayoutClass = layout === 'horizontal' 
     ? "w-80 h-full flex-col pt-20 border-r" 
-    : "w-full h-auto flex-row overflow-x-auto gap-4 p-2 pt-20 border-b";
+    : "w-full h-auto flex-row overflow-x-auto gap-4 p-2 pt-2 border-b absolute top-14 bg-card/80 backdrop-blur-sm";
   
   const cardClass = layout === 'horizontal' ? "" : "w-80 flex-shrink-0";
 

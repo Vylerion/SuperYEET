@@ -1,4 +1,3 @@
-
 'use client';
 
 import type { FC } from 'react';
@@ -65,7 +64,7 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
 
   const panelLayoutClass = layout === 'horizontal' 
     ? "w-80 h-full flex-col pt-20 border-l" 
-    : "w-full h-auto flex-row overflow-x-auto gap-4 p-2 pt-4 border-t";
+    : "w-full h-auto flex-row overflow-x-auto gap-4 p-2 pb-4 border-t absolute bottom-0 bg-card/80 backdrop-blur-sm";
 
   const cardClass = layout === 'horizontal' ? "" : "w-80 flex-shrink-0";
 

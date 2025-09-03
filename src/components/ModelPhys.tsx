@@ -9,6 +9,8 @@ import type { PhysicsEngine, PhysicsParams, SelectedPart, KeyBindings, Layout, T
 import { useKeyboardControls } from '@/hooks/useKeyboardControls';
 import { useToast } from "@/hooks/use-toast";
 import { cn } from '@/lib/utils';
+import { Button } from './ui/button';
+import { PanelLeft, SlidersHorizontal } from 'lucide-react';
 
 const ModelPhys: FC = () => {
   const [mapFile, setMapFile] = useState<File | null>(null);
@@ -40,6 +42,10 @@ const ModelPhys: FC = () => {
   
   const [layout, setLayout] = useState<Layout>('horizontal');
   const [theme, setTheme] = useState<Theme>('light');
+  
+  const [isInfoPanelVisible, setIsInfoPanelVisible] = useState(true);
+  const [isControlsPanelVisible, setIsControlsPanelVisible] = useState(true);
+
 
   const vehicleControls = useKeyboardControls(keyBindings);
 
@@ -74,6 +80,9 @@ const ModelPhys: FC = () => {
       });
     }
   };
+  
+  const showInfoPanel = layout === 'horizontal' || (layout === 'vertical' && isInfoPanelVisible);
+  const showControlsPanel = layout === 'horizontal' || (layout === 'vertical' && isControlsPanelVisible);
 
   return (
     <div className={cn(
@@ -85,14 +94,46 @@ const ModelPhys: FC = () => {
         <h1 className="text-2xl font-bold font-headline text-primary">ModelPhys</h1>
       </header>
       
-      <InfoPanel 
-        onFileChange={handleFileChange} 
-        selectedPart={selectedPart} 
-        isMapLoaded={isMapLoaded}
-        layout={layout}
-      />
+      {showInfoPanel && layout === 'horizontal' && (
+        <InfoPanel 
+          onFileChange={handleFileChange} 
+          selectedPart={selectedPart} 
+          isMapLoaded={isMapLoaded}
+          layout={layout}
+        />
+      )}
       
       <main className="flex-1 h-full w-full relative">
+        {layout === 'vertical' && (
+          <>
+            <Button
+              variant="outline"
+              size="icon"
+              className="absolute top-4 left-4 z-20"
+              onClick={() => setIsInfoPanelVisible(!isInfoPanelVisible)}
+            >
+              <PanelLeft />
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              className="absolute top-4 right-4 z-20"
+              onClick={() => setIsControlsPanelVisible(!isControlsPanelVisible)}
+            >
+              <SlidersHorizontal />
+            </Button>
+          </>
+        )}
+
+        {showInfoPanel && layout === 'vertical' && (
+            <InfoPanel 
+              onFileChange={handleFileChange} 
+              selectedPart={selectedPart} 
+              isMapLoaded={isMapLoaded}
+              layout={layout}
+            />
+        )}
+        
         <Viewer
           mapFile={mapFile}
           vehicleFile={vehicleFile}
@@ -104,22 +145,41 @@ const ModelPhys: FC = () => {
           onVehicleLoad={setIsVehicleLoaded}
           onAmmoError={handleAmmoError}
         />
+
+        {showControlsPanel && layout === 'vertical' && (
+          <ControlsPanel
+            params={physicsParams}
+            onParamsChange={handleParamsChange}
+            physicsEngine={physicsEngine}
+            onEngineChange={setPhysicsEngine}
+            physxAvailable={physxAvailable}
+            keyBindings={keyBindings}
+            onKeyBindingsChange={setKeyBindings}
+            isVehicleLoaded={isVehicleLoaded}
+            layout={layout}
+            onLayoutChange={setLayout}
+            theme={theme}
+            onThemeChange={setTheme}
+          />
+        )}
       </main>
 
-      <ControlsPanel
-        params={physicsParams}
-        onParamsChange={handleParamsChange}
-        physicsEngine={physicsEngine}
-        onEngineChange={setPhysicsEngine}
-        physxAvailable={physxAvailable}
-        keyBindings={keyBindings}
-        onKeyBindingsChange={setKeyBindings}
-        isVehicleLoaded={isVehicleLoaded}
-        layout={layout}
-        onLayoutChange={setLayout}
-        theme={theme}
-        onThemeChange={setTheme}
-      />
+      {showControlsPanel && layout === 'horizontal' && (
+        <ControlsPanel
+          params={physicsParams}
+          onParamsChange={handleParamsChange}
+          physicsEngine={physicsEngine}
+          onEngineChange={setPhysicsEngine}
+          physxAvailable={physxAvailable}
+          keyBindings={keyBindings}
+          onKeyBindingsChange={setKeyBindings}
+          isVehicleLoaded={isVehicleLoaded}
+          layout={layout}
+          onLayoutChange={setLayout}
+          theme={theme}
+          onThemeChange={setTheme}
+        />
+      )}
     </div>
   );
 };
