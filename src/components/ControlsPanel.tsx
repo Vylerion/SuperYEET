@@ -1,3 +1,4 @@
+
 'use client';
 
 import type { FC } from 'react';
@@ -35,7 +36,7 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
   physxAvailable,
   keyBindings,
   onKeyBindingsChange,
-  cameraMode,
+cameraMode,
   onCameraModeChange,
   isVehicleLoaded,
 }) => {
@@ -84,7 +85,7 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
                     <Camera className="w-5 h-5" />
                     Camera Mode
                 </CardTitle>
-            </CardHeader>
+            </Header>
             <CardContent>
                 <RadioGroup onValueChange={handleCameraModeChange} value={cameraMode} className="grid grid-cols-2 gap-2">
                     <div>
@@ -175,9 +176,16 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
                 </div>
                 <div>
                     <RadioGroupItem value="manual" id="manual" className="peer sr-only" disabled />
-                    <Label htmlFor="manual" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 cursor-not-allowed opacity-50">
-                        <TooltipProvider><Tooltip><TooltipTrigger>Manual</TooltipTrigger><TooltipContent>Not implemented</TooltipContent></Tooltip></TooltipProvider>
-                    </Label>
+                    <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Label htmlFor="manual" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 cursor-not-allowed opacity-50">
+                                    Manual
+                                </Label>
+                            </TooltipTrigger>
+                            <TooltipContent>Not implemented</TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
                 </div>
             </RadioGroup>
           </div>
@@ -247,7 +255,7 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
         <Card>
           <CardHeader>
             <CardTitle>Physics Engine</CardTitle>
-          </Header>
+          </CardHeader>
           <CardContent>
             <TooltipProvider>
               <div className="flex items-center justify-center space-x-4">
