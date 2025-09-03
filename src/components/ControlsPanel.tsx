@@ -1,3 +1,4 @@
+
 'use client';
 
 import type { FC } from 'react';
@@ -174,17 +175,10 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
                     </Label>
                 </div>
                 <div>
-                  <RadioGroupItem value="manual" id="manual" className="peer sr-only" disabled />
-                  <TooltipProvider>
-                      <Tooltip>
-                          <TooltipTrigger asChild>
-                              <Label htmlFor="manual" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 cursor-not-allowed opacity-50">
-                                  Manual
-                              </Label>
-                          </TooltipTrigger>
-                          <TooltipContent>Not implemented</TooltipContent>
-                      </Tooltip>
-                  </TooltipProvider>
+                    <RadioGroupItem value="manual" id="manual" className="peer sr-only" disabled />
+                      <Label htmlFor="manual" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 cursor-not-allowed opacity-50">
+                          Manual
+                      </Label>
                 </div>
             </RadioGroup>
           </div>
