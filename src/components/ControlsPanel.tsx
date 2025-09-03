@@ -57,12 +57,12 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
     onParamsChange({ drivetrain: value });
   };
 
-  const handleCameraModeChange = (value: CameraMode) => {
-    onCameraModeChange(value);
+  const handleCameraModeChange = (mode: CameraMode) => {
+    onCameraModeChange(mode);
   };
 
   return (
-    <aside className="w-80 h-full bg-card border-l border-border p-4 pt-20 flex flex-col gap-6 z-10 shadow-lg overflow-y-auto">
+    <div className="w-80 h-full bg-card border-l border-border p-4 pt-20 flex flex-col gap-6 z-10 shadow-lg overflow-y-auto">
        <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -297,10 +297,8 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
         keyBindings={keyBindings}
         onKeyBindingsChange={onKeyBindingsChange}
       />
-    </aside>
+    </div>
   );
 };
 
 export default ControlsPanel;
-
-    
