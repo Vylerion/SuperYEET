@@ -1,14 +1,18 @@
 'use client';
 
-import type { FC } from 'react';
+import type { FC, useState } from 'react';
+import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { Settings, ToyBrick, Atom, Info } from 'lucide-react';
-import type { PhysicsEngine, PhysicsParams, GripType, TransmissionType, DrivetrainType } from '@/types';
+import { Settings, ToyBrick, Atom, Info, Gamepad2 } from 'lucide-react';
+import type { PhysicsEngine, PhysicsParams, GripType, TransmissionType, DrivetrainType, KeyBindings } from '@/types';
+import { ControlsCustomizationSheet } from './ControlsCustomizationSheet';
+
 
 interface ControlsPanelProps {
   params: PhysicsParams;
@@ -16,6 +20,8 @@ interface ControlsPanelProps {
   physicsEngine: PhysicsEngine;
   onEngineChange: (engine: PhysicsEngine) => void;
   physxAvailable: boolean;
+  keyBindings: KeyBindings;
+  onKeyBindingsChange: (bindings: KeyBindings) => void;
 }
 
 const ControlsPanel: FC<ControlsPanelProps> = ({
@@ -24,7 +30,11 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
   physicsEngine,
   onEngineChange,
   physxAvailable,
+  keyBindings,
+  onKeyBindingsChange,
 }) => {
+  const [isSheetOpen, setIsSheetOpen] = React.useState(false);
+
   const handleSliderChange = (key: keyof PhysicsParams) => (value: number[]) => {
     onParamsChange({ [key]: value[0] });
   };
@@ -51,8 +61,8 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
           </CardTitle>
         </CardHeader>
         <CardContent className="text-sm text-muted-foreground space-y-2">
-            <p><strong className='text-primary'>Drive:</strong> W, A, S, D</p>
-            <p><strong className='text-primary'>Handbrake:</strong> Space</p>
+            <p><strong className='text-primary'>Drive:</strong> W, A, S, D (default)</p>
+            <p><strong className='text-primary'>Handbrake:</strong> Space (default)</p>
             <p><strong className='text-primary'>Camera:</strong> Mouse</p>
         </CardContent>
       </Card>
@@ -82,7 +92,7 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
             <Slider
               id="power"
               min={100}
-              max={5000}
+              max={2500}
               step={10}
               value={[params.power]}
               onValueChange={handleSliderChange('power')}
@@ -181,6 +191,20 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
           </div>
         </CardContent>
       </Card>
+
+      <Card>
+        <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+                <Gamepad2 className="w-5 h-5" />
+                Keybindings
+            </CardTitle>
+        </CardHeader>
+        <CardContent>
+            <Button variant="outline" className="w-full" onClick={() => setIsSheetOpen(true)}>
+                Customize Controls
+            </Button>
+        </CardContent>
+      </Card>
       
       {physxAvailable && (
         <Card>
@@ -222,6 +246,13 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
           </CardContent>
         </Card>
       )}
+
+      <ControlsCustomizationSheet 
+        isOpen={isSheetOpen}
+        onOpenChange={setIsSheetOpen}
+        keyBindings={keyBindings}
+        onKeyBindingsChange={onKeyBindingsChange}
+      />
     </aside>
   );
 };

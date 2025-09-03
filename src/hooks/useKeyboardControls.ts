@@ -1,8 +1,8 @@
 'use client';
-import { useState, useEffect } from 'react';
-import type { VehicleControls } from '@/types';
+import { useState, useEffect, useMemo } from 'react';
+import type { VehicleControls, KeyBindings } from '@/types';
 
-export function useKeyboardControls(): VehicleControls {
+export function useKeyboardControls(keyBindings: KeyBindings): VehicleControls {
   const [controls, setControls] = useState<VehicleControls>({
     throttle: 0,
     brake: 0,
@@ -10,35 +10,42 @@ export function useKeyboardControls(): VehicleControls {
     handbrake: 0,
   });
 
-  useEffect(() => {
-    const keyMap: { [key: string]: keyof VehicleControls | 'forward' | 'backward' | 'left' | 'right' | 'space' } = {
-      w: 'forward',
-      s: 'backward',
-      a: 'left',
-      d: 'right',
-      ' ': 'space',
-    };
+  const actionKeyMap = useMemo(() => {
+    return {
+      [keyBindings.forward]: 'forward',
+      [keyBindings.backward]: 'backward',
+      [keyBindings.left]: 'left',
+      [keyBindings.right]: 'right',
+      [keyBindings.handbrake]: 'handbrake'
+    } as Record<string, keyof KeyBindings>;
+  }, [keyBindings]);
 
+
+  useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       const key = event.key.toLowerCase();
-      const action = keyMap[key];
+      const action = actionKeyMap[key];
       if (!action) return;
+      
+      event.preventDefault();
 
       setControls(prev => {
         const newControls = { ...prev };
         if (action === 'forward') newControls.throttle = 1;
-        if (action === 'backward') newControls.brake = 1; // Use brake for reverse for now
+        if (action === 'backward') newControls.brake = 1;
         if (action === 'left') newControls.steering = 1;
         if (action === 'right') newControls.steering = -1;
-        if (action === 'space') newControls.handbrake = 1;
+        if (action === 'handbrake') newControls.handbrake = 1;
         return newControls;
       });
     };
 
     const handleKeyUp = (event: KeyboardEvent) => {
       const key = event.key.toLowerCase();
-      const action = keyMap[key];
+      const action = actionKeyMap[key];
       if (!action) return;
+
+      event.preventDefault();
 
       setControls(prev => {
         const newControls = { ...prev };
@@ -46,7 +53,7 @@ export function useKeyboardControls(): VehicleControls {
         if (action === 'backward') newControls.brake = 0;
         if (action === 'left' && newControls.steering > 0) newControls.steering = 0;
         if (action === 'right' && newControls.steering < 0) newControls.steering = 0;
-        if (action === 'space') newControls.handbrake = 0;
+        if (action === 'handbrake') newControls.handbrake = 0;
         return newControls;
       });
     };
@@ -58,7 +65,7 @@ export function useKeyboardControls(): VehicleControls {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
-  }, []);
+  }, [actionKeyMap]);
 
   return controls;
 }

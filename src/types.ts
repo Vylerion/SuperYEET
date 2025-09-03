@@ -26,3 +26,11 @@ export type VehicleControls = {
   brake: number;
   handbrake: number;
 };
+
+export type KeyBindings = {
+  forward: string;
+  backward: string;
+  left: string;
+  right: string;
+  handbrake: string;
+};

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import Viewer from '@/components/Viewer';
 import ControlsPanel from '@/components/ControlsPanel';
 import InfoPanel from '@/components/InfoPanel';
-import type { PhysicsEngine, PhysicsParams, SelectedPart, GripType, TransmissionType, DrivetrainType, VehicleControls } from '@/types';
+import type { PhysicsEngine, PhysicsParams, SelectedPart, KeyBindings } from '@/types';
 import { useKeyboardControls } from '@/hooks/useKeyboardControls';
 
 const ModelPhys: FC = () => {
@@ -22,8 +22,15 @@ const ModelPhys: FC = () => {
     transmission: 'automatic',
     drivetrain: 'rwd',
   });
+  const [keyBindings, setKeyBindings] = useState<KeyBindings>({
+    forward: 'w',
+    backward: 's',
+    left: 'a',
+    right: 'd',
+    handbrake: ' ',
+  });
 
-  const vehicleControls = useKeyboardControls();
+  const vehicleControls = useKeyboardControls(keyBindings);
 
   const handleParamsChange = (newParams: Partial<PhysicsParams>) => {
     setPhysicsParams(prevParams => ({ ...prevParams, ...newParams }));
@@ -57,6 +64,8 @@ const ModelPhys: FC = () => {
         physicsEngine={physicsEngine}
         onEngineChange={setPhysicsEngine}
         physxAvailable={physxAvailable}
+        keyBindings={keyBindings}
+        onKeyBindingsChange={setKeyBindings}
       />
     </div>
   );
