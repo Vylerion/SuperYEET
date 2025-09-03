@@ -2,7 +2,7 @@
 'use client';
 
 import type { FC } from 'react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Viewer from '@/components/Viewer';
 import ControlsPanel from '@/components/ControlsPanel';
 import InfoPanel from '@/components/InfoPanel';
@@ -23,17 +23,22 @@ const ModelPhys: FC = () => {
   const [physxAvailable, setPhysxAvailable] = useState(false);
   const [isVehicleLoaded, setIsVehicleLoaded] = useState(false);
   const [engineLoadingProgress, setEngineLoadingProgress] = useState(0);
+  const [vehicleSpeed, setVehicleSpeed] = useState(0);
   const { toast } = useToast();
 
   const [physicsParams, setPhysicsParams] = useState<PhysicsParams>({
     mass: 1200,
     power: 1200,
-    suspension: 25,
     softness: 0.5,
     grip: 'standard',
     transmission: 'automatic',
     drivetrain: 'rwd',
+    frontSuspension: { stiffness: 50, damping: 2.3, height: 0.4 },
+    rearSuspension: { stiffness: 50, damping: 2.3, height: 0.4 },
   });
+  
+  const [pendingPhysicsParams, setPendingPhysicsParams] = useState(physicsParams);
+  
   const [keyBindings, setKeyBindings] = useState<KeyBindings>({
     forward: 'w',
     backward: 's',
@@ -58,9 +63,17 @@ const ModelPhys: FC = () => {
     document.documentElement.classList.remove('light', 'dark');
     document.documentElement.classList.add(theme);
   }, [theme]);
+  
+  const handleApplyPhysicsChanges = useCallback(() => {
+    setPhysicsParams(pendingPhysicsParams);
+    toast({
+        title: 'Physics Applied',
+        description: 'Vehicle settings have been updated.',
+    });
+  }, [pendingPhysicsParams, toast]);
 
   const handleParamsChange = (newParams: Partial<PhysicsParams>) => {
-    setPhysicsParams(prevParams => ({ ...prevParams, ...newParams }));
+    setPendingPhysicsParams(prevParams => ({ ...prevParams, ...newParams }));
   };
 
   const handleFileChange = (file: File, type: 'map' | 'vehicle') => {
@@ -68,6 +81,8 @@ const ModelPhys: FC = () => {
       setMapFile(file);
     } else {
       setVehicleFile(file);
+      // Reset speed when a new vehicle is loaded
+      setVehicleSpeed(0);
     }
   };
   
@@ -145,12 +160,21 @@ const ModelPhys: FC = () => {
           onAmmoError={handleAmmoError}
           onEngineLoadProgress={setEngineLoadingProgress}
           engineLoadingProgress={engineLoadingProgress}
+          onVehicleSpeedChange={setVehicleSpeed}
         />
+
+        {isVehicleLoaded && (
+          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-background/80 backdrop-blur-sm p-2 px-4 rounded-lg shadow-lg text-center z-20">
+              <p className="text-2xl font-bold font-mono text-primary">{Math.round(vehicleSpeed)}</p>
+              <p className="text-xs text-muted-foreground">KM/H</p>
+          </div>
+        )}
 
         {showControlsPanel && layout === 'vertical' && (
           <ControlsPanel
-            params={physicsParams}
+            params={pendingPhysicsParams}
             onParamsChange={handleParamsChange}
+            onApplyChanges={handleApplyPhysicsChanges}
             physicsEngine={physicsEngine}
             onEngineChange={setPhysicsEngine}
             physxAvailable={physxAvailable}
@@ -168,8 +192,9 @@ const ModelPhys: FC = () => {
 
       {showControlsPanel && layout === 'horizontal' && (
         <ControlsPanel
-          params={physicsParams}
+          params={pendingPhysicsParams}
           onParamsChange={handleParamsChange}
+          onApplyChanges={handleApplyPhysicsChanges}
           physicsEngine={physicsEngine}
           onEngineChange={setPhysicsEngine}
           physxAvailable={physxAvailable}

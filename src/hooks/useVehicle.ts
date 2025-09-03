@@ -1,13 +1,14 @@
+
 'use client';
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import * as THREE from 'three';
 import type { PhysicsParams, GripType, VehicleControls } from '@/types';
 
 // Constants
 const STEERING_INCREMENT = 0.04;
-const STEERING_CLAMP = 0.5;
-const BRAKE_FRONT = 25;
-const BRAKE_REAR = 100;
+const STEERING_CLAMP = 0.785; // 45 degrees in radians
+const BRAKE_FORCE = 100;
+const AIR_RESISTANCE = 0.2;
 
 const GRIP_MAP: Record<GripType, number> = {
   slicks: 1.3,
@@ -29,10 +30,13 @@ export function useVehicle(ammo: any) {
     params: PhysicsParams
   ): any | null => {
     if (!ammo) return null;
+    
+    cleanupVehicle();
 
     // --- Chassis ---
     const chassisSize = new THREE.Box3().setFromObject(chassisMesh).getSize(new THREE.Vector3());
     const chassisPos = chassisMesh.position.clone();
+    chassisPos.y += params.frontSuspension.height > params.rearSuspension.height ? params.frontSuspension.height : params.rearSuspension.height;
     const chassisQuat = chassisMesh.quaternion.clone();
     
     const shape = new ammo.btBoxShape(new ammo.btVector3(chassisSize.x * 0.5, chassisSize.y * 0.5, chassisSize.z * 0.5));
@@ -65,27 +69,28 @@ export function useVehicle(ammo: any) {
     wheelMeshes.forEach((wheelMesh, index) => {
         const wheelPos = wheelMesh.position.clone();
         
-        // Get wheel radius from geometry, not bounding box, to respect pivot point
-        wheelMesh.geometry.computeBoundingBox();
-        const wheelRadius = wheelMesh.geometry.boundingBox.max.y;
+        wheelMesh.geometry.computeBoundingSphere();
+        const wheelRadius = wheelMesh.geometry.boundingSphere.radius;
 
-        const isFrontWheel = wheelPos.z > 0;
+        const isFrontWheel = wheelPos.z > chassisSize.z * 0.1; // More robust check
+
+        const suspension = isFrontWheel ? params.frontSuspension : params.rearSuspension;
 
         const wheelInfo = newVehicle.addWheel(
             new ammo.btVector3(wheelPos.x, wheelPos.y, wheelPos.z),
             wheelDirection,
             wheelAxis,
-            0.5, // Suspension rest length
+            suspension.height,
             wheelRadius,
             tuning,
             isFrontWheel
         );
         
-        wheelInfo.set_m_suspensionStiffness(params.suspension);
-        wheelInfo.set_m_wheelsDampingRelaxation(2.3);
-        wheelInfo.set_m_wheelsDampingCompression(4.4);
+        wheelInfo.set_m_suspensionStiffness(suspension.stiffness);
+        wheelInfo.set_m_wheelsDampingRelaxation(suspension.damping * 2);
+        wheelInfo.set_m_wheelsDampingCompression(suspension.damping);
         wheelInfo.set_m_frictionSlip(GRIP_MAP[params.grip]);
-        wheelInfo.set_m_rollInfluence(0.01);
+        wheelInfo.set_m_rollInfluence(0.1);
         
         wheelMesh.userData.wheelIndex = index;
     });
@@ -97,12 +102,13 @@ export function useVehicle(ammo: any) {
 
   }, [ammo]);
 
-  const updateVehicle = useCallback((params: PhysicsParams, controls: VehicleControls) => {
-    if (!vehicle || !vehicleReady) return;
+  const updateVehicle = useCallback((controls: VehicleControls) => {
+    if (!vehicle || !vehicleReady || !ammo) return;
 
-    const { power, grip, drivetrain, suspension } = params;
+    const { power, grip, drivetrain } = (vehicle as any).physicsParams as PhysicsParams;
     const { throttle, brake, steering, handbrake } = controls;
     
+    // Steering
     let newSteering = steeringValue;
     if (steering !== 0) {
       newSteering += STEERING_INCREMENT * steering;
@@ -115,48 +121,73 @@ export function useVehicle(ammo: any) {
     setSteeringValue(newSteering);
 
     const engineForce = throttle * power;
-    const brakeForce = brake * power * 0.5;
+    const brakeForce = brake * BRAKE_FORCE;
 
+    // Air resistance
+    const chassisBody = vehicle.getRigidBody();
+    const velocity = chassisBody.getLinearVelocity();
+    const speed = velocity.length();
+    const dragForce = speed * speed * AIR_RESISTANCE;
+    if (speed > 0.1) {
+        const drag = new ammo.btVector3(-velocity.x(), -velocity.y(), -velocity.z());
+        drag.normalize();
+        drag.op_mul(dragForce);
+        chassisBody.applyCentralForce(drag);
+    }
+    
     // Apply forces based on drivetrain
     const applyToFront = drivetrain === 'fwd' || drivetrain === 'awd';
     const applyToRear = drivetrain === 'rwd' || drivetrain === 'awd';
     
-    // Handbrake affects rear wheels more
     const rearHandbrake = handbrake * 1e6;
 
     for (let i = 0; i < vehicle.getNumWheels(); i++) {
         const wheelInfo = vehicle.getWheelInfo(i);
         const isFront = wheelInfo.get_m_bIsFrontWheel();
 
-        // Steering on front wheels only
         if (isFront) {
             vehicle.setSteeringValue(newSteering, i);
         }
         
-        // Drivetrain
         if (isFront && applyToFront) {
             vehicle.applyEngineForce(engineForce, i);
         } else if (!isFront && applyToRear) {
             vehicle.applyEngineForce(engineForce, i);
         }
 
-        // Brakes
-        if (handbrake > 0) {
-            vehicle.setBrake(isFront ? rearHandbrake * 0.5 : rearHandbrake, i);
+        if (handbrake > 0 && !isFront) {
+            vehicle.setBrake(rearHandbrake, i);
         } else {
-            vehicle.setBrake(isFront ? brakeForce * BRAKE_FRONT : brakeForce * BRAKE_REAR, i);
+            vehicle.setBrake(brakeForce, i);
         }
         
-        // Update live params
-        wheelInfo.set_m_suspensionStiffness(suspension);
         wheelInfo.set_m_frictionSlip(GRIP_MAP[grip] * (handbrake > 0 && !isFront ? 0.3 : 1));
     }
-  }, [vehicle, vehicleReady, steeringValue]);
+  }, [vehicle, vehicleReady, steeringValue, ammo]);
   
   const cleanupVehicle = useCallback(() => {
+    if (vehicle && ammo) {
+      const physicsWorld = (vehicle as any).physicsWorld;
+      if (physicsWorld && physicsWorld.removeAction) {
+          physicsWorld.removeAction(vehicle);
+      }
+      const chassisBody = vehicle.getRigidBody();
+      if(chassisBody && physicsWorld && physicsWorld.removeRigidBody) {
+          physicsWorld.removeRigidBody(chassisBody);
+          ammo.destroy(chassisBody.getMotionState());
+          ammo.destroy(chassisBody);
+      }
+    }
     setVehicle(null);
     setVehicleReady(false);
-  }, []);
+  }, [vehicle, ammo]);
+
+  // Attach physics params to the vehicle object itself for access in update loop
+  useEffect(() => {
+    if(vehicle) {
+      (vehicle as any).physicsParams = (window as any).currentVehicleParams;
+    }
+  }, [vehicle]);
 
   return { vehicle, vehicleReady, createVehicle, updateVehicle, cleanupVehicle };
 }

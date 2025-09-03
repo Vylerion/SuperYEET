@@ -10,15 +10,17 @@ import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { Settings, ToyBrick, Atom, Info, Gamepad2, Sun, Moon, Layout as LayoutIcon } from 'lucide-react';
-import type { PhysicsEngine, PhysicsParams, GripType, TransmissionType, DrivetrainType, KeyBindings, Layout, Theme } from '@/types';
+import { Settings, ToyBrick, Atom, Info, Gamepad2, Sun, Moon, Layout as LayoutIcon, ChevronsRight } from 'lucide-react';
+import type { PhysicsEngine, PhysicsParams, GripType, TransmissionType, DrivetrainType, KeyBindings, Layout, Theme, SuspensionSettings } from '@/types';
 import { ControlsCustomizationSheet } from './ControlsCustomizationSheet';
 import { cn } from '@/lib/utils';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from './ui/accordion';
 
 
 interface ControlsPanelProps {
   params: PhysicsParams;
   onParamsChange: (params: Partial<PhysicsParams>) => void;
+  onApplyChanges: () => void;
   physicsEngine: PhysicsEngine;
   onEngineChange: (engine: PhysicsEngine) => void;
   physxAvailable: boolean;
@@ -35,6 +37,7 @@ interface ControlsPanelProps {
 const ControlsPanel: FC<ControlsPanelProps> = ({
   params,
   onParamsChange,
+  onApplyChanges,
   physicsEngine,
   onEngineChange,
   physxAvailable,
@@ -51,6 +54,15 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
 
   const handleSliderChange = (key: keyof PhysicsParams) => (value: number[]) => {
     onParamsChange({ [key]: value[0] });
+  };
+  
+  const handleSuspensionSliderChange = (part: 'frontSuspension' | 'rearSuspension', key: keyof SuspensionSettings) => (value: number[]) => {
+      onParamsChange({
+          [part]: {
+              ...params[part],
+              [key]: value[0],
+          }
+      });
   };
 
   const handleGripChange = (value: GripType) => {
@@ -128,7 +140,7 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
         </CardContent>
       </Card>
 
-      <Card className={cardClass}>
+      <Card className={cn(cardClass, !isVehicleLoaded && "opacity-50 pointer-events-none")}>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Settings className="w-5 h-5" />
@@ -153,103 +165,98 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
             <Slider
               id="power"
               min={100}
-              max={2500}
-              step={10}
+              max={5000}
+              step={50}
               value={[params.power]}
               onValueChange={handleSliderChange('power')}
             />
           </div>
-          <div className="space-y-3">
-            <Label>Tire Grip</Label>
-            <RadioGroup onValueChange={handleGripChange} value={params.grip} className="grid grid-cols-2 gap-2">
-                <div>
-                    <RadioGroupItem value="slicks" id="slicks" className="peer sr-only" />
-                    <Label htmlFor="slicks" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
-                        Slicks
-                    </Label>
-                </div>
-                <div>
-                    <RadioGroupItem value="sport" id="sport" className="peer sr-only" />
-                    <Label htmlFor="sport" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
-                        Sport
-                    </Label>
-                </div>
-                <div>
-                    <RadioGroupItem value="standard" id="standard" className="peer sr-only" />
-                    <Label htmlFor="standard" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
-                        Standard
-                    </Label>
-                </div>
-                <div>
-                    <RadioGroupItem value="drift" id="drift" className="peer sr-only" />
-                    <Label htmlFor="drift" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
-                        Drift
-                    </Label>
-                </div>
-            </RadioGroup>
-          </div>
-          <div className="space-y-3">
-            <Label>Transmission</Label>
-            <RadioGroup onValueChange={handleTransmissionChange} value={params.transmission} className="grid grid-cols-2 gap-2">
-                <div>
-                    <RadioGroupItem value="automatic" id="automatic" className="peer sr-only" />
-                    <Label htmlFor="automatic" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
-                        Automatic
-                    </Label>
-                </div>
-                <div>
-                    <RadioGroupItem value="manual" id="manual" className="peer sr-only" disabled />
-                      <Label htmlFor="manual" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 cursor-not-allowed opacity-50">
-                          Manual
-                      </Label>
-                </div>
-            </RadioGroup>
-          </div>
-          <div className="space-y-3">
-            <Label>Drivetrain</Label>
-            <RadioGroup onValueChange={handleDrivetrainChange} value={params.drivetrain} className="grid grid-cols-3 gap-2">
-                <div>
-                    <RadioGroupItem value="fwd" id="fwd" className="peer sr-only" />
-                    <Label htmlFor="fwd" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
-                        FWD
-                    </Label>
-                </div>
-                <div>
-                    <RadioGroupItem value="rwd" id="rwd" className="peer sr-only" />
-                    <Label htmlFor="rwd" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
-                        RWD
-                    </Label>
-                </div>
-                <div>
-                    <RadioGroupItem value="awd" id="awd" className="peer sr-only" />
-                    <Label htmlFor="awd" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
-                        AWD
-                    </Label>
-                </div>
-            </RadioGroup>
-          </div>
-          <div className="space-y-3">
-            <Label htmlFor="suspension">Suspension Stiffness ({params.suspension.toFixed(2)})</Label>
-            <Slider
-              id="suspension"
-              min={5}
-              max={100}
-              step={1}
-              value={[params.suspension]}
-              onValueChange={handleSliderChange('suspension')}
-            />
-          </div>
-          <div className="space-y-3">
-            <Label htmlFor="softness">Soft Body Hardness ({params.softness.toFixed(2)})</Label>
-            <Slider
-              id="softness"
-              min={0}
-              max={1}
-              step={0.01}
-              value={[params.softness]}
-              onValueChange={handleSliderChange('softness')}
-            />
-          </div>
+
+          <Accordion type="single" collapsible className="w-full">
+            <AccordionItem value="suspension">
+                <AccordionTrigger>Suspension</AccordionTrigger>
+                <AccordionContent className="space-y-6 pt-4">
+                    <Label>Front Suspension</Label>
+                     <div className="space-y-3 pl-2 border-l-2">
+                        <Label htmlFor="front-stiffness" className="text-xs">Stiffness ({params.frontSuspension.stiffness.toFixed(0)})</Label>
+                        <Slider id="front-stiffness" min={10} max={200} step={1} value={[params.frontSuspension.stiffness]} onValueChange={handleSuspensionSliderChange('frontSuspension', 'stiffness')} />
+                        <Label htmlFor="front-damping" className="text-xs">Damping ({params.frontSuspension.damping.toFixed(2)})</Label>
+                        <Slider id="front-damping" min={0.1} max={5} step={0.1} value={[params.frontSuspension.damping]} onValueChange={handleSuspensionSliderChange('frontSuspension', 'damping')} />
+                        <Label htmlFor="front-height" className="text-xs">Height ({params.frontSuspension.height.toFixed(2)}m)</Label>
+                        <Slider id="front-height" min={0.1} max={1.0} step={0.05} value={[params.frontSuspension.height]} onValueChange={handleSuspensionSliderChange('frontSuspension', 'height')} />
+                    </div>
+                     <Label>Rear Suspension</Label>
+                     <div className="space-y-3 pl-2 border-l-2">
+                        <Label htmlFor="rear-stiffness" className="text-xs">Stiffness ({params.rearSuspension.stiffness.toFixed(0)})</Label>
+                        <Slider id="rear-stiffness" min={10} max={200} step={1} value={[params.rearSuspension.stiffness]} onValueChange={handleSuspensionSliderChange('rearSuspension', 'stiffness')} />
+                        <Label htmlFor="rear-damping" className="text-xs">Damping ({params.rearSuspension.damping.toFixed(2)})</Label>
+                        <Slider id="rear-damping" min={0.1} max={5} step={0.1} value={[params.rearSuspension.damping]} onValueChange={handleSuspensionSliderChange('rearSuspension', 'damping')} />
+                        <Label htmlFor="rear-height" className="text-xs">Height ({params.rearSuspension.height.toFixed(2)}m)</Label>
+                        <Slider id="rear-height" min={0.1} max={1.0} step={0.05} value={[params.rearSuspension.height]} onValueChange={handleSuspensionSliderChange('rearSuspension', 'height')} />
+                    </div>
+                </AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="drivetrain">
+                <AccordionTrigger>Drivetrain</AccordionTrigger>
+                <AccordionContent className="space-y-6 pt-4">
+                  <div className="space-y-3">
+                    <Label>Tire Grip</Label>
+                    <RadioGroup onValueChange={handleGripChange} value={params.grip} className="grid grid-cols-2 gap-2">
+                        <RadioGroupItem value="slicks" id="slicks" className="peer sr-only" />
+                        <Label htmlFor="slicks" className="flex items-center justify-center rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">Slicks</Label>
+                        <RadioGroupItem value="sport" id="sport" className="peer sr-only" />
+                        <Label htmlFor="sport" className="flex items-center justify-center rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">Sport</Label>
+                        <RadioGroupItem value="standard" id="standard" className="peer sr-only" />
+                        <Label htmlFor="standard" className="flex items-center justify-center rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">Standard</Label>
+                        <RadioGroupItem value="drift" id="drift" className="peer sr-only" />
+                        <Label htmlFor="drift" className="flex items-center justify-center rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">Drift</Label>
+                    </RadioGroup>
+                  </div>
+                  <div className="space-y-3">
+                    <Label>Transmission</Label>
+                    <RadioGroup onValueChange={handleTransmissionChange} value={params.transmission} className="grid grid-cols-2 gap-2">
+                        <RadioGroupItem value="automatic" id="automatic" className="peer sr-only" />
+                        <Label htmlFor="automatic" className="flex items-center justify-center rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">Automatic</Label>
+                        <RadioGroupItem value="manual" id="manual" className="peer sr-only" disabled />
+                        <Label htmlFor="manual" className="flex items-center justify-center rounded-md border-2 border-muted bg-popover p-2 cursor-not-allowed opacity-50">Manual</Label>
+                    </RadioGroup>
+                  </div>
+                  <div className="space-y-3">
+                    <Label>Drivetrain</Label>
+                    <RadioGroup onValueChange={handleDrivetrainChange} value={params.drivetrain} className="grid grid-cols-3 gap-2">
+                        <RadioGroupItem value="fwd" id="fwd" className="peer sr-only" />
+                        <Label htmlFor="fwd" className="flex items-center justify-center rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">FWD</Label>
+                        <RadioGroupItem value="rwd" id="rwd" className="peer sr-only" />
+                        <Label htmlFor="rwd" className="flex items-center justify-center rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">RWD</Label>
+                        <RadioGroupItem value="awd" id="awd" className="peer sr-only" />
+                        <Label htmlFor="awd" className="flex items-center justify-center rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">AWD</Label>
+                    </RadioGroup>
+                  </div>
+                </AccordionContent>
+            </AccordionItem>
+             <AccordionItem value="softbody">
+                <AccordionTrigger>Other</AccordionTrigger>
+                <AccordionContent className="pt-4">
+                  <div className="space-y-3">
+                    <Label htmlFor="softness">Soft Body Hardness ({params.softness.toFixed(2)})</Label>
+                    <Slider
+                      id="softness"
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      value={[params.softness]}
+                      onValueChange={handleSliderChange('softness')}
+                    />
+                  </div>
+                </AccordionContent>
+             </AccordionItem>
+          </Accordion>
+          
+          <Button onClick={onApplyChanges} className="w-full">
+            <ChevronsRight className="w-4 h-4 mr-2" />
+            Apply Physics Changes
+          </Button>
+
         </CardContent>
       </Card>
 

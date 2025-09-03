@@ -4,14 +4,21 @@ export type GripType = 'slicks' | 'sport' | 'standard' | 'drift';
 export type TransmissionType = 'automatic' | 'manual';
 export type DrivetrainType = 'fwd' | 'rwd' | 'awd';
 
+export type SuspensionSettings = {
+  stiffness: number;
+  damping: number;
+  height: number;
+};
+
 export type PhysicsParams = {
   mass: number;
   power: number;
-  suspension: number;
   softness: number;
   grip: GripType;
   transmission: TransmissionType;
   drivetrain: DrivetrainType;
+  frontSuspension: SuspensionSettings;
+  rearSuspension: SuspensionSettings;
 };
 
 export type SelectedPart = {

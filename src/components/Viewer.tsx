@@ -1,7 +1,7 @@
 
 'use client';
 import type { FC } from 'react';
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useRef, useEffect, useState, useCallback } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -26,11 +26,25 @@ interface ViewerProps {
   onAmmoError: () => void;
   onEngineLoadProgress: (progress: number) => void;
   engineLoadingProgress: number;
+  onVehicleSpeedChange: (speed: number) => void;
 }
 
 const GROUND_PLANE_NAME = 'default_ground_plane';
 
-const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsParams, vehicleControls, onPartSelect, onPhysxReady, onVehicleLoad, onAmmoError, onEngineLoadProgress, engineLoadingProgress }) => {
+const Viewer: FC<ViewerProps> = ({ 
+    mapFile, 
+    vehicleFile, 
+    physicsEngine, 
+    physicsParams, 
+    vehicleControls, 
+    onPartSelect, 
+    onPhysxReady, 
+    onVehicleLoad, 
+    onAmmoError, 
+    onEngineLoadProgress, 
+    engineLoadingProgress,
+    onVehicleSpeedChange
+}) => {
   const mountRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
   
@@ -92,9 +106,27 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
   // Update vehicle physics based on params
   useEffect(() => {
       if (vehicleReady && vehicle && updateVehicle) {
-          updateVehicle(physicsParams, vehicleControls);
+          updateVehicle(vehicleControls);
       }
-  }, [physicsParams, vehicleControls, vehicleReady, vehicle, updateVehicle])
+  }, [vehicleControls, vehicleReady, vehicle, updateVehicle])
+
+  const reinitializeVehicle = useCallback(() => {
+    const scene = sceneRef.current;
+    if (!scene || !vehicleModel || !physicsWorldRef.current || !ammo) return;
+
+    // Clean up old vehicle physics objects from the world
+    cleanupVehicle();
+    
+    // Re-create the vehicle with the new parameters
+    createPhysicsBodiesForModel(vehicleModel, 'vehicle');
+  }, [vehicleModel, ammo, cleanupVehicle]);
+
+  // Re-rig vehicle when physics params change
+  useEffect(() => {
+    if (vehicleReady) {
+        reinitializeVehicle();
+    }
+  }, [physicsParams, vehicleReady, reinitializeVehicle]);
 
   // Initialize Three.js scene, camera, renderer, and controls
   useEffect(() => {
@@ -160,10 +192,12 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
 
             // If vehicle exists, update it
             if(vehicleReady && vehicle) {
+                const chassis = rigidBodiesRef.current.find(b => b.userData.isChassis);
+                
+                // Update vehicle visual representation
                 const tm = vehicle.getChassisWorldTransform();
                 const p = tm.getOrigin();
                 const q = tm.getRotation();
-                const chassis = rigidBodiesRef.current.find(b => b.userData.isChassis);
                 if (chassis) {
                     chassis.position.set(p.x(), p.y(), p.z());
                     chassis.quaternion.set(q.x(), q.y(), q.z(), q.w());
@@ -180,6 +214,10 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
                         wheelMesh.quaternion.set(wheelQ.x(), wheelQ.y(), wheelQ.z(), wheelQ.w());
                     }
                 }
+                
+                // Update speedometer
+                const speed = vehicle.getCurrentSpeedKmHour();
+                onVehicleSpeedChange(speed);
             }
             
             // General rigid body update (non-vehicle parts)
@@ -265,6 +303,9 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
             physicsWorldRef.current.removeRigidBody(ground.userData.physicsBody);
             ammo.destroy(ground.userData.physicsBody);
         }
+        if (ground.userData.physicsId && physx && physx.removeActor) {
+          // Future-proofing for PhysX actor removal
+        }
     }
   };
 
@@ -273,7 +314,6 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
     const scene = sceneRef.current;
     if (!scene || scene.getObjectByName(GROUND_PLANE_NAME)) return;
     
-    // Visual plane (optional, but good for debugging)
     const plane = new THREE.Mesh(
         new THREE.PlaneGeometry(1000, 1000),
         new THREE.MeshStandardMaterial({ color: 0xcfcfcf, side: THREE.DoubleSide })
@@ -296,29 +336,73 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
     } else if (physicsEngine === 'physx' && physx) {
         const id = physx.createRigidBody(
             { position: { x: 0, y: 0, z: 0 }, quaternion: { x: 0, y: 0, z: 0, w: 1 } },
-            { x: 500, y: 0.1, z: 500 }, // A thin, large box for the ground
+            { x: 500, y: 0.1, z: 500 },
             0 // Static object
         );
         plane.userData.physicsId = id;
     }
   };
 
-  // Setup physics world based on selected engine
-  useEffect(() => {
-    const scene = sceneRef.current;
-    if (!scene) return;
-    
-    cleanupVehicle();
-    onVehicleLoad(false);
+  const createPhysicsBodiesForModel = useCallback((targetModel: THREE.Group, type: 'map' | 'vehicle') => {
+    if (!physicsWorldRef.current || !targetModel || !(ammo || physx)) return;
 
-    // Cleanup previous physics world
-    if (physicsWorldRef.current) {
-      if (physicsEngine === 'physx' && physx) physx.cleanupPhysX();
-      // Proper Ammo.js cleanup
-      if(physicsEngine === 'ammo' && ammo) {
-          // This is complex, involves iterating through constraints, bodies etc.
-      }
-      physicsWorldRef.current = null;
+    if (type === 'vehicle') {
+        cleanupVehicle();
+
+        const vehicleParts: { chassis?: THREE.Mesh, wheels: THREE.Mesh[] } = { wheels: [] };
+        
+        const localWheels: THREE.Mesh[] = [];
+        targetModel.traverse((child) => {
+          if ((child as THREE.Mesh).isMesh) {
+            const mesh = child as THREE.Mesh;
+            mesh.userData.isVehiclePart = true;
+            const name = mesh.name.toLowerCase();
+
+            if (!vehicleParts.chassis && (name.includes('chassis') || name.includes('body'))) {
+              vehicleParts.chassis = mesh;
+            } else if (name.includes('wheel')) {
+                localWheels.push(mesh);
+            }
+          }
+        });
+        
+        if (physicsEngine === 'ammo' && ammo && createVehicle && vehicleParts.chassis && localWheels.length >= 2) {
+          // Sort wheels by their original Z position to ensure correct front/rear indexing
+          vehicleParts.wheels = [...localWheels].sort((a, b) => b.position.z - a.position.z);
+
+          const chassisBody = createVehicle(physicsWorldRef.current, vehicleParts.chassis, vehicleParts.wheels, physicsParams);
+          rigidBodiesRef.current.push(vehicleParts.chassis);
+          rigidBodiesRef.current.push(...vehicleParts.wheels);
+          
+          if(chassisBody){
+              targetModel.traverse(child => {
+                  if((child as THREE.Mesh).isMesh && !child.userData.isChassis && child.userData.wheelIndex === undefined) {
+                      (vehicleParts.chassis as THREE.Mesh).attach(child);
+                  }
+              })
+          }
+        } else { 
+            const allMeshes: THREE.Mesh[] = [];
+            targetModel.traverse(c => { if((c as THREE.Mesh).isMesh) allMeshes.push(c as THREE.Mesh) });
+            createGenericPhysicsBodies(allMeshes, true);
+        }
+    } else if (type === 'map') {
+        const allMeshes: THREE.Mesh[] = [];
+        targetModel.traverse(child => {
+            if((child as THREE.Mesh).isMesh) allMeshes.push(child as THREE.Mesh);
+        });
+        createGenericPhysicsBodies(allMeshes, false);
+    }
+  }, [ammo, physx, physicsParams, cleanupVehicle, createVehicle]);
+
+  const cleanupPhysicsWorld = useCallback(() => {
+     if (physicsWorldRef.current) {
+        if (physicsEngine === 'physx' && physx) physx.cleanupPhysX();
+        // Proper Ammo.js cleanup
+        if (physicsEngine === 'ammo' && ammo) {
+            // Remove constraints, rigid bodies, etc. from world
+        }
+        physicsWorldRef.current = null;
     }
     
     // Clear old physics data from meshes
@@ -327,16 +411,24 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
         delete mesh.userData.physicsId;
         delete mesh.userData.isChassis;
         delete mesh.userData.wheelIndex;
-        delete mesh.userData.isEngine;
-        delete mesh.userData.isDetachable;
         delete mesh.userData.isVehiclePart;
     });
     rigidBodiesRef.current = [];
+  }, [ammo, physx, physicsEngine]);
 
+
+  // Setup physics world based on selected engine
+  useEffect(() => {
+    const scene = sceneRef.current;
+    if (!scene || !(ammo || physx)) return;
+    
+    cleanupVehicle();
+    onVehicleLoad(false);
+    cleanupPhysicsWorld();
 
     if (physicsEngine === 'physx' && physx) {
         physx.initPhysX();
-        physicsWorldRef.current = physx; // Store the module itself as the "world"
+        physicsWorldRef.current = physx;
     } else if (physicsEngine === 'ammo' && ammo) {
         const collisionConfiguration = new ammo.btDefaultCollisionConfiguration();
         const dispatcher = new ammo.btCollisionDispatcher(collisionConfiguration);
@@ -348,9 +440,8 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
         physicsWorldRef.current = world;
     }
 
-    // Create the ground plane as soon as the physics world is ready
     if (physicsWorldRef.current) {
-        createGroundPlane();
+        if(!mapModel) createGroundPlane();
     }
 
     if (mapModel) {
@@ -360,61 +451,8 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
       createPhysicsBodiesForModel(vehicleModel, 'vehicle');
     }
 
-  }, [physicsEngine, ammo, physx, mapModel, vehicleModel]);
+  }, [physicsEngine, ammo, physx, mapModel, vehicleModel, createPhysicsBodiesForModel, cleanupVehicle, cleanupPhysicsWorld, onVehicleLoad]);
 
-
-  const createPhysicsBodiesForModel = (targetModel: THREE.Group, type: 'map' | 'vehicle') => {
-    if (!physicsWorldRef.current || !targetModel || !(ammo || physx)) return;
-
-    if (type === 'vehicle') {
-        cleanupVehicle();
-        onVehicleLoad(false);
-
-        const vehicleParts: { chassis?: THREE.Mesh, wheels: THREE.Mesh[], other: THREE.Mesh[] } = { wheels: [], other: [] };
-
-        targetModel.traverse((child) => {
-          if ((child as THREE.Mesh).isMesh) {
-            const mesh = child as THREE.Mesh;
-            mesh.userData.isVehiclePart = true;
-            const name = mesh.name.toLowerCase();
-
-            if (!vehicleParts.chassis && (name.includes('chassis') || name.includes('body'))) {
-              vehicleParts.chassis = mesh;
-            } else if (name.includes('wheel')) {
-                vehicleParts.wheels.push(mesh);
-            } else {
-                vehicleParts.other.push(mesh);
-            }
-          }
-        });
-        
-        if (physicsEngine === 'ammo' && ammo && createVehicle && vehicleParts.chassis && vehicleParts.wheels.length >= 2) {
-          // Sort wheels by their original X position to ensure correct indexing
-          const vehicleRoot = vehicleParts.chassis.parent || targetModel;
-          vehicleParts.wheels.sort((a, b) => a.position.x - b.position.x);
-
-          const chassisBody = createVehicle(physicsWorldRef.current, vehicleParts.chassis, vehicleParts.wheels, physicsParams);
-          rigidBodiesRef.current.push(vehicleParts.chassis);
-          rigidBodiesRef.current.push(...vehicleParts.wheels);
-
-          // Attach other parts visually
-          if (chassisBody) {
-              vehicleParts.other.forEach(part => {
-                  (vehicleParts.chassis as THREE.Mesh).attach(part);
-              });
-          }
-        } else { 
-          const allMeshes = [vehicleParts.chassis, ...vehicleParts.wheels, ...vehicleParts.other].filter(Boolean) as THREE.Mesh[];
-          createGenericPhysicsBodies(allMeshes, true);
-        }
-    } else if (type === 'map') {
-        const allMeshes: THREE.Mesh[] = [];
-        targetModel.traverse(child => {
-            if((child as THREE.Mesh).isMesh) allMeshes.push(child as THREE.Mesh);
-        });
-        createGenericPhysicsBodies(allMeshes, false);
-    }
-  }
 
   const createGenericPhysicsBody = (mesh: THREE.Mesh, mass: number): any | null => {
       if (!physicsWorldRef.current || !(ammo || physx)) return null;
@@ -425,16 +463,10 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
           const nonIndexedGeom = mesh.geometry;
           const indexedGeom = new THREE.BufferGeometry();
           indexedGeom.setAttribute('position', nonIndexedGeom.getAttribute('position'));
-          if (nonIndexedGeom.getAttribute('normal')) {
-              indexedGeom.setAttribute('normal', nonIndexedGeom.getAttribute('normal'));
-          }
-          if (nonIndexedGeom.getAttribute('uv')) {
-              indexedGeom.setAttribute('uv', nonIndexedGeom.getAttribute('uv'));
-          }
+          if (nonIndexedGeom.getAttribute('normal')) indexedGeom.setAttribute('normal', nonIndexedGeom.getAttribute('normal'));
+          if (nonIndexedGeom.getAttribute('uv')) indexedGeom.setAttribute('uv', nonIndexedGeom.getAttribute('uv'));
           const indices = new Uint32Array(nonIndexedGeom.getAttribute('position').count);
-          for (let i = 0; i < indices.length; i++) {
-              indices[i] = i;
-          }
+          for (let i = 0; i < indices.length; i++) indices[i] = i;
           indexedGeom.setIndex(new THREE.BufferAttribute(indices, 1));
           mesh.geometry = indexedGeom;
       }
@@ -462,29 +494,32 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
               const sbConfig = softBody.get_m_cfg();
               sbConfig.set_viterations(40);
               sbConfig.set_piterations(40);
-              sbConfig.set_kDP(1 - physicsParams.softness); // Apply softness
+              sbConfig.set_kDP(1 - physicsParams.softness);
               softBody.setTotalMass(mass, true);
               softBody.setPose(true, false);
               physicsWorldRef.current.addSoftBody(softBody, 1, -1);
               body = softBody;
           } else {
-              const shape = new ammo.btConvexTriangleMeshShape(new ammo.btTriangleMesh(true, true), true);
-              const triangleMesh = shape.getMeshInterface();
               const geometry = mesh.geometry;
-              const position = geometry.attributes.position;
-              const index = geometry.index;
-              for (let i = 0; i < index.count; i += 3) {
-                  const i0 = index.getX(i);
-                  const i1 = index.getX(i+1);
-                  const i2 = index.getX(i+2);
+              const vertices = geometry.attributes.position.array;
+              const indices = geometry.index.array;
+              const triangleMesh = new ammo.btTriangleMesh(true, true);
+
+              for (let i = 0; i < indices.length; i += 3) {
+                  const i0 = indices[i] * 3;
+                  const i1 = indices[i + 1] * 3;
+                  const i2 = indices[i + 2] * 3;
                   triangleMesh.addTriangle(
-                      new ammo.btVector3(position.getX(i0), position.getY(i0), position.getZ(i0)),
-                      new ammo.btVector3(position.getX(i1), position.getY(i1), position.getZ(i1)),
-                      new ammo.btVector3(position.getX(i2), position.getY(i2), position.getZ(i2)),
+                      new ammo.btVector3(vertices[i0], vertices[i0 + 1], vertices[i0 + 2]),
+                      new ammo.btVector3(vertices[i1], vertices[i1 + 1], vertices[i1 + 2]),
+                      new ammo.btVector3(vertices[i2], vertices[i2 + 1], vertices[i2 + 2]),
                       false
                   );
               }
-              shape.recalcLocalAabb();
+              
+              const shape = mass > 0 
+                  ? new ammo.btConvexTriangleMeshShape(triangleMesh, true) 
+                  : new ammo.btBvhTriangleMeshShape(triangleMesh, true, true);
 
               const localInertia = new ammo.btVector3(0, 0, 0);
               if (mass > 0) shape.calculateLocalInertia(mass, localInertia);
@@ -504,7 +539,7 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
 
   const createGenericPhysicsBodies = (meshes: THREE.Mesh[], isDynamic: boolean) => {
       for(const mesh of meshes) {
-        const mass = isDynamic ? physicsParams.mass : 0; // Use the full mass from params
+        const mass = isDynamic ? physicsParams.mass : 0;
         if (physicsEngine === 'physx' && physx) {
             const worldPos = new THREE.Vector3();
             const worldQuat = new THREE.Quaternion();
@@ -541,13 +576,9 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
           const loadedModel = gltf.scene;
 
           if (type === 'vehicle') {
-              // Reset old vehicle
-              if (vehicleModel) {
-                  scene.remove(vehicleModel);
-                  cleanupVehicle(); // Full cleanup
-              }
-              setVehicleModel(null);
-              // Center and scale vehicle model
+              if (vehicleModel) scene.remove(vehicleModel);
+              setVehicleModel(null); // Force re-render and physics re-init
+              
               const box = new THREE.Box3().setFromObject(loadedModel);
               const size = box.getSize(new THREE.Vector3());
               const center = box.getCenter(new THREE.Vector3());
@@ -567,7 +598,7 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
             if ((child as THREE.Mesh).isMesh) {
               child.castShadow = true;
               child.receiveShadow = true;
-              child.material.envMapIntensity = 0.5;
+              (child.material as THREE.MeshStandardMaterial).envMapIntensity = 0.5;
             }
           });
           scene.add(loadedModel);
@@ -637,9 +668,10 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
             const body = part.userData.physicsBody;
             let mass = 0;
             if(physicsEngine === 'ammo' && ammo) {
-              if (vehicleReady && vehicle && (type === 'chassis' || type === 'wheel')) {
+              if (vehicleReady && vehicle && type === 'chassis') {
                  mass = vehicle.getRigidBody().getMass();
-                 if(type === 'wheel') mass = 0; // Wheels don't have separate mass in this sim
+              } else if (type === 'wheel') {
+                  mass = 0; // Wheels don't have separate mass in this sim
               } else if(body) {
                 const invMass = body.getInvMass ? body.getInvMass() : 0;
                 mass = invMass === 0 ? 0 : 1/invMass;
