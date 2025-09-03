@@ -5,7 +5,7 @@ import { useState } from 'react';
 import Viewer from '@/components/Viewer';
 import ControlsPanel from '@/components/ControlsPanel';
 import InfoPanel from '@/components/InfoPanel';
-import type { PhysicsEngine, PhysicsParams, SelectedPart, KeyBindings } from '@/types';
+import type { PhysicsEngine, PhysicsParams, SelectedPart, KeyBindings, CameraMode } from '@/types';
 import { useKeyboardControls } from '@/hooks/useKeyboardControls';
 
 const ModelPhys: FC = () => {
@@ -13,10 +13,13 @@ const ModelPhys: FC = () => {
   const [selectedPart, setSelectedPart] = useState<SelectedPart | null>(null);
   const [physicsEngine, setPhysicsEngine] = useState<PhysicsEngine>('ammo');
   const [physxAvailable, setPhysxAvailable] = useState(false);
+  const [isVehicleLoaded, setIsVehicleLoaded] = useState(false);
+  const [cameraMode, setCameraMode] = useState<CameraMode>('chase');
+
   const [physicsParams, setPhysicsParams] = useState<PhysicsParams>({
     mass: 1200,
     power: 1200,
-    suspension: 0.5,
+    suspension: 25,
     softness: 0.5,
     grip: 'standard',
     transmission: 'automatic',
@@ -55,6 +58,8 @@ const ModelPhys: FC = () => {
           vehicleControls={vehicleControls}
           onPartSelect={setSelectedPart}
           onPhysxReady={() => setPhysxAvailable(true)}
+          onVehicleLoad={setIsVehicleLoaded}
+          cameraMode={cameraMode}
         />
       </main>
 
@@ -66,6 +71,9 @@ const ModelPhys: FC = () => {
         physxAvailable={physxAvailable}
         keyBindings={keyBindings}
         onKeyBindingsChange={setKeyBindings}
+        cameraMode={cameraMode}
+        onCameraModeChange={setCameraMode}
+        isVehicleLoaded={isVehicleLoaded}
       />
     </div>
   );

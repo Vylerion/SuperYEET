@@ -3,6 +3,7 @@ export type PhysicsEngine = 'ammo' | 'physx';
 export type GripType = 'slicks' | 'sport' | 'standard' | 'drift';
 export type TransmissionType = 'automatic' | 'manual';
 export type DrivetrainType = 'fwd' | 'rwd' | 'awd';
+export type CameraMode = 'chase' | 'first-person';
 
 export type PhysicsParams = {
   mass: number;

@@ -6,6 +6,7 @@ ModelPhys is a web-based 3D model inspector and physics prototyping tool. It all
 
 -   **GLB Model Loading**: Load and view `.glb` files from your local machine.
 -   **Interactive Viewport**: Orbit, pan, and zoom around your model.
+-   **First-Person Camera**: A first-person camera mode is available for loaded vehicles.
 -   **Mesh Part Interaction**:
     -   Hover over parts to highlight them.
     -   Click on parts to view their name and basic properties.
@@ -27,7 +28,9 @@ For the vehicle simulation to work, the application needs to identify the main b
 -   **Chassis**: The main body of the vehicle should contain `chassis` or `body` in its name (e.g., `car_chassis`, `truck_body`). The first mesh found with this name will be treated as the main vehicle body.
 -   **Wheels**: Any mesh with `wheel` in its name will be treated as a wheel (e.g., `wheel_front_left`, `rear_wheel_right`). The application will automatically detect their positions relative to the chassis and set up the suspension and drive system.
 -   **Engine**: A part named with `engine` (e.g., `car_engine`) will be monitored for damage. If it is displaced from its starting position due to a collision, the vehicle will be immobilized.
--   **Brake Calipers (Visual Only)**: To have front brake calipers that turn with the wheels but do not spin, name them `caliper_front_left` and `caliper_front_right`. The application will automatically handle their positioning and rotation. They do not have physics bodies.
+-   **Brake Calipers (Visual Only)**: To have brake calipers that move correctly with the suspension, name them according to their position. They do not have physics bodies but are positioned visually.
+    -   Front Calipers: Name them `caliper_front_left` and `caliper_front_right`. These will turn with the front wheels.
+    -   Rear Calipers: Name them `caliper_rear_left` and `caliper_rear_right`. These will not turn.
 
 ### Detachable & Breakable Parts (Ammo.js Only)
 

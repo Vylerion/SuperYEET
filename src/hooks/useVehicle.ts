@@ -20,7 +20,7 @@ export function useVehicle(ammo: any, engineDamaged: boolean) {
   const [vehicle, setVehicle] = useState<any>(null);
   const [vehicleReady, setVehicleReady] = useState(false);
   
-  const [currentSteering, setCurrentSteering] = useState(0);
+  const [steeringValue, setSteeringValue] = useState(0);
 
   const createVehicle = useCallback((
     physicsWorld: any, 
@@ -59,6 +59,9 @@ export function useVehicle(ammo: any, engineDamaged: boolean) {
     physicsWorld.addAction(newVehicle);
     
     // --- Wheels ---
+    // Sort wheels by their x position to ensure correct indexing
+    wheelMeshes.sort((a, b) => a.position.x - b.position.x);
+    
     const wheelAxis = new ammo.btVector3(-1, 0, 0); 
     const wheelDirection = new ammo.btVector3(0, -1, 0);
 
@@ -99,23 +102,16 @@ export function useVehicle(ammo: any, engineDamaged: boolean) {
     const { power, grip, drivetrain, suspension } = params;
     const { throttle, brake, steering, handbrake } = controls;
     
-    let newSteering = currentSteering;
+    let newSteering = steeringValue;
     if (steering !== 0) {
-      // The user is actively steering
-      newSteering += STEERING_INCREMENT * steering; // steering is 1 or -1
-      if (newSteering > STEERING_CLAMP) newSteering = STEERING_CLAMP;
-      if (newSteering < -STEERING_CLAMP) newSteering = -STEERING_CLAMP;
+      newSteering += STEERING_INCREMENT * steering;
     } else {
-      // The user is not pressing left or right, so smoothly return to center
-      if (newSteering > STEERING_INCREMENT) {
-        newSteering -= STEERING_INCREMENT;
-      } else if (newSteering < -STEERING_INCREMENT) {
-        newSteering += STEERING_INCREMENT;
-      } else {
-        newSteering = 0;
-      }
+      if (newSteering > STEERING_INCREMENT) newSteering -= STEERING_INCREMENT;
+      else if (newSteering < -STEERING_INCREMENT) newSteering += STEERING_INCREMENT;
+      else newSteering = 0;
     }
-    setCurrentSteering(newSteering);
+    newSteering = Math.max(-STEERING_CLAMP, Math.min(STEERING_CLAMP, newSteering));
+    setSteeringValue(newSteering);
 
     const engineForce = engineDamaged ? 0 : throttle * power;
     const brakeForce = brake * power * 0.5;
@@ -154,7 +150,7 @@ export function useVehicle(ammo: any, engineDamaged: boolean) {
         wheelInfo.set_m_suspensionStiffness(suspension);
         wheelInfo.set_m_frictionSlip(GRIP_MAP[grip] * (handbrake > 0 && !isFront ? 0.3 : 1));
     }
-  }, [vehicle, vehicleReady, currentSteering, engineDamaged]);
+  }, [vehicle, vehicleReady, steeringValue, engineDamaged]);
   
-  return { vehicle, vehicleReady, createVehicle, updateVehicle };
+  return { vehicle, vehicleReady, createVehicle, updateVehicle, steeringValue };
 }

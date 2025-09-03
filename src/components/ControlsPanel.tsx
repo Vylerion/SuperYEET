@@ -9,8 +9,8 @@ import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { Settings, ToyBrick, Atom, Info, Gamepad2 } from 'lucide-react';
-import type { PhysicsEngine, PhysicsParams, GripType, TransmissionType, DrivetrainType, KeyBindings } from '@/types';
+import { Settings, ToyBrick, Atom, Info, Gamepad2, Camera } from 'lucide-react';
+import type { PhysicsEngine, PhysicsParams, GripType, TransmissionType, DrivetrainType, KeyBindings, CameraMode } from '@/types';
 import { ControlsCustomizationSheet } from './ControlsCustomizationSheet';
 
 
@@ -22,6 +22,9 @@ interface ControlsPanelProps {
   physxAvailable: boolean;
   keyBindings: KeyBindings;
   onKeyBindingsChange: (bindings: KeyBindings) => void;
+  cameraMode: CameraMode;
+  onCameraModeChange: (mode: CameraMode) => void;
+  isVehicleLoaded: boolean;
 }
 
 const ControlsPanel: FC<ControlsPanelProps> = ({
@@ -32,6 +35,9 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
   physxAvailable,
   keyBindings,
   onKeyBindingsChange,
+  cameraMode,
+  onCameraModeChange,
+  isVehicleLoaded,
 }) => {
   const [isSheetOpen, setIsSheetOpen] = React.useState(false);
 
@@ -51,6 +57,10 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
     onParamsChange({ drivetrain: value });
   };
 
+  const handleCameraModeChange = (value: CameraMode) => {
+    onCameraModeChange(value);
+  };
+
   return (
     <aside className="w-80 h-full bg-card border-l border-border p-4 pt-20 flex flex-col gap-6 z-10 shadow-lg overflow-y-auto">
        <Card>
@@ -63,9 +73,36 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
         <CardContent className="text-sm text-muted-foreground space-y-2">
             <p><strong className='text-primary'>Drive:</strong> W, A, S, D (default)</p>
             <p><strong className='text-primary'>Handbrake:</strong> Space (default)</p>
-            <p><strong className='text-primary'>Camera:</strong> Mouse</p>
+            <p><strong className='text-primary'>Camera:</strong> Mouse (in Chase/Orbit mode)</p>
         </CardContent>
       </Card>
+      
+      {isVehicleLoaded && (
+        <Card>
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                    <Camera className="w-5 h-5" />
+                    Camera Mode
+                </CardTitle>
+            </CardHeader>
+            <CardContent>
+                <RadioGroup onValueChange={handleCameraModeChange} value={cameraMode} className="grid grid-cols-2 gap-2">
+                    <div>
+                        <RadioGroupItem value="chase" id="chase" className="peer sr-only" />
+                        <Label htmlFor="chase" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
+                            Chase
+                        </Label>
+                    </div>
+                    <div>
+                        <RadioGroupItem value="first-person" id="first-person" className="peer sr-only" />
+                        <Label htmlFor="first-person" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
+                            First Person
+                        </Label>
+                    </div>
+                </RadioGroup>
+            </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
@@ -115,7 +152,7 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
                 </div>
                 <div>
                     <RadioGroupItem value="standard" id="standard" className="peer sr-only" />
-                    <Label htmlFor="standard" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
+                    <Label htmlFor="standard" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hovertext-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
                         Standard
                     </Label>
                 </div>
@@ -137,9 +174,8 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
                     </Label>
                 </div>
                 <div>
-                    <RadioGroupItem value="manual" id="manual" className="peer sr-only" />
-                    <Label htmlFor="manual" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
-                        Manual
+                    <RadioGroupItem value="manual" id="manual" className="peer sr-only" disabled>
+                        <TooltipProvider><Tooltip><TooltipTrigger>Manual</TooltipTrigger><TooltipContent>Not implemented</TooltipContent></Tooltip></TooltipProvider>
                     </Label>
                 </div>
             </RadioGroup>
@@ -221,7 +257,7 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
                     </button>
                   </TooltipTrigger>
                   <TooltipContent>
-                    <p>Ammo.js (Supports Vehicles)</p>
+                    <p>Ammo.js (Full Vehicle Physics)</p>
                   </TooltipContent>
                 </Tooltip>
                 
@@ -238,7 +274,7 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
                     </button>
                   </TooltipTrigger>
                   <TooltipContent>
-                    <p>PhysX (WASM - No Vehicles)</p>
+                    <p>PhysX (Basic Rigid Body)</p>
                   </TooltipContent>
                 </Tooltip>
               </div>
