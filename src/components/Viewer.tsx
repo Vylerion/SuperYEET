@@ -190,32 +190,6 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
                         wheelMesh.position.set(wheelP.x(), wheelP.y(), wheelP.z());
                         wheelMesh.quaternion.set(wheelQ.x(), wheelQ.y(), wheelQ.z(), wheelQ.w());
                     }
-
-                    // Update caliper transform
-                    const caliperInfo = calipersRef.current.find(c => c.wheelIndex === i);
-                    if (caliperInfo) {
-                        const wheelTransform = vehicle.getWheelInfo(i).get_m_worldTransform();
-                        const wheelPosition = wheelTransform.getOrigin();
-                        const wheelRotation = wheelTransform.getRotation();
-                        const chassisQuat = new THREE.Quaternion(q.x(), q.y(), q.z(), q.w());
-
-                        let finalCaliperQuat = chassisQuat;
-
-                        if (caliperInfo.isFront) {
-                            const wheelQuatTHREE = new THREE.Quaternion(wheelRotation.x(), wheelRotation.y(), wheelRotation.z(), wheelRotation.w());
-                            const wheelEuler = new THREE.Euler().setFromQuaternion(wheelQuatTHREE, 'YZX');
-                            
-                            const steeringQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), wheelEuler.y);
-                            
-                            finalCaliperQuat = new THREE.Quaternion().copy(chassisQuat).multiply(steeringQuat);
-                        }
-
-                        caliperInfo.mesh.position.set(wheelPosition.x(), wheelPosition.y(), wheelPosition.z());
-                        caliperInfo.mesh.quaternion.copy(finalCaliperQuat);
-                        
-                        const offset = caliperInfo.initialRelativePos.clone().applyQuaternion(finalCaliperQuat);
-                        caliperInfo.mesh.position.add(offset);
-                    }
                 }
             }
             
@@ -440,40 +414,11 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
 
           // Attach other parts visually
           if (chassisBody) {
-              vehicleParts.other.forEach(part => {
+              const allOtherParts = [...vehicleParts.other, ...vehicleParts.calipers];
+              allOtherParts.forEach(part => {
                   (vehicleParts.chassis as THREE.Mesh).attach(part);
               });
           }
-
-          for (const caliper of vehicleParts.calipers) {
-              const caliperName = caliper.name.toLowerCase();
-              let closestWheel: THREE.Mesh | null = null;
-              let minDistance = Infinity;
-              for (const wheel of vehicleParts.wheels) {
-                  const distance = caliper.position.distanceTo(wheel.position);
-                  if (distance < minDistance) {
-                      minDistance = distance;
-                      closestWheel = wheel;
-                  }
-              }
-              if (closestWheel && closestWheel.userData.wheelIndex !== undefined) {
-                  const wheelIndex = closestWheel.userData.wheelIndex;
-                  const isFront = vehicle.getWheelInfo(wheelIndex).get_m_bIsFrontWheel();
-                  
-                  const isFrontCaliper = caliperName.includes('front');
-                  const isRearCaliper = caliperName.includes('rear');
-
-                  if ((isFront && isFrontCaliper) || (!isFront && isRearCaliper)) {
-                    const initialRelativePos = caliper.position.clone().sub(closestWheel.position);
-                    calipersRef.current.push({ mesh: caliper, initialRelativePos, wheelIndex, isFront });
-                  } else {
-                     vehicleParts.other.push(caliper);
-                  }
-              } else {
-                vehicleParts.other.push(caliper);
-              }
-          }
-
         } else { 
           const allMeshes = [vehicleParts.chassis, ...vehicleParts.wheels, ...vehicleParts.other, ...vehicleParts.calipers].filter(Boolean) as THREE.Mesh[];
           createGenericPhysicsBodies(allMeshes, true);
@@ -746,3 +691,5 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
 };
 
 export default Viewer;
+
+    
