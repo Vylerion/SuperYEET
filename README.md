@@ -2,11 +2,18 @@
 
 ModelPhys is a web-based 3D model inspector and physics prototyping tool. It allows users to load `.glb` models, inspect their mesh parts, and apply physics simulations using either Ammo.js or a custom-built PhysX WASM module.
 
+## How to Use
+
+1.  **Start the app:** Follow the "Running Locally" guide below.
+2.  **Load a model:** Use the **"Choose File"** button in the left-hand panel to select a `.glb` file from your computer.
+3.  **Inspect:** Use your mouse to orbit, pan, and zoom around the model. Hover over parts to highlight them and click to see their information in the "Part Information" card.
+4.  **Drive:** If you load a vehicle model with correctly named parts (see "Model Preparation" below), you can drive it using **W, A, S, D** and the **Spacebar** for the handbrake.
+5.  **Simulate:** Use the controls in the right-hand panel to adjust physics parameters like mass, engine power, and tire grip in real-time.
+
 ## Core Features
 
 -   **GLB Model Loading**: Load and view `.glb` files from your local machine.
 -   **Interactive Viewport**: Orbit, pan, and zoom around your model.
--   **First-Person Camera**: A first-person camera mode is available for loaded vehicles.
 -   **Mesh Part Interaction**:
     -   Hover over parts to highlight them.
     -   Click on parts to view their name and basic properties.
