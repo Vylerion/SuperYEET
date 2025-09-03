@@ -7,8 +7,8 @@ import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { Settings, ToyBrick, Atom, Grip } from 'lucide-react';
-import type { PhysicsEngine, PhysicsParams, GripType } from '@/types';
+import { Settings, ToyBrick, Atom } from 'lucide-react';
+import type { PhysicsEngine, PhysicsParams, GripType, TransmissionType, DrivetrainType } from '@/types';
 
 interface ControlsPanelProps {
   params: PhysicsParams;
@@ -32,10 +32,18 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
   const handleGripChange = (value: GripType) => {
     onParamsChange({ grip: value });
   };
+  
+  const handleTransmissionChange = (value: TransmissionType) => {
+    onParamsChange({ transmission: value });
+  };
+
+  const handleDrivetrainChange = (value: DrivetrainType) => {
+    onParamsChange({ drivetrain: value });
+  };
 
   return (
-    <aside className="w-80 h-full bg-card border-l border-border p-4 pt-20 flex flex-col gap-6 z-10 shadow-lg">
-      <Card className="flex-grow">
+    <aside className="w-80 h-full bg-card border-l border-border p-4 pt-20 flex flex-col gap-6 z-10 shadow-lg overflow-y-auto">
+      <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Settings className="w-5 h-5" />
@@ -91,6 +99,46 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
                     <RadioGroupItem value="drift" id="drift" className="peer sr-only" />
                     <Label htmlFor="drift" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
                         Drift
+                    </Label>
+                </div>
+            </RadioGroup>
+          </div>
+          <div className="space-y-3">
+            <Label>Transmission</Label>
+            <RadioGroup onValueChange={handleTransmissionChange} value={params.transmission} className="grid grid-cols-2 gap-2">
+                <div>
+                    <RadioGroupItem value="automatic" id="automatic" className="peer sr-only" />
+                    <Label htmlFor="automatic" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
+                        Automatic
+                    </Label>
+                </div>
+                <div>
+                    <RadioGroupItem value="manual" id="manual" className="peer sr-only" />
+                    <Label htmlFor="manual" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
+                        Manual
+                    </Label>
+                </div>
+            </RadioGroup>
+          </div>
+          <div className="space-y-3">
+            <Label>Drivetrain</Label>
+            <RadioGroup onValueChange={handleDrivetrainChange} value={params.drivetrain} className="grid grid-cols-3 gap-2">
+                <div>
+                    <RadioGroupItem value="fwd" id="fwd" className="peer sr-only" />
+                    <Label htmlFor="fwd" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
+                        FWD
+                    </Label>
+                </div>
+                <div>
+                    <RadioGroupItem value="rwd" id="rwd" className="peer sr-only" />
+                    <Label htmlFor="rwd" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
+                        RWD
+                    </Label>
+                </div>
+                <div>
+                    <RadioGroupItem value="awd" id="awd" className="peer sr-only" />
+                    <Label htmlFor="awd" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
+                        AWD
                     </Label>
                 </div>
             </RadioGroup>

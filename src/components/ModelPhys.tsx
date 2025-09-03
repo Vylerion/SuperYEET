@@ -5,7 +5,7 @@ import { useState } from 'react';
 import Viewer from '@/components/Viewer';
 import ControlsPanel from '@/components/ControlsPanel';
 import InfoPanel from '@/components/InfoPanel';
-import type { PhysicsEngine, PhysicsParams, SelectedPart, GripType } from '@/types';
+import type { PhysicsEngine, PhysicsParams, SelectedPart, GripType, TransmissionType, DrivetrainType } from '@/types';
 
 const ModelPhys: FC = () => {
   const [glbFile, setGlbFile] = useState<File | null>(null);
@@ -18,6 +18,8 @@ const ModelPhys: FC = () => {
     suspension: 0.5,
     softness: 0.5,
     grip: 'standard',
+    transmission: 'automatic',
+    drivetrain: 'rwd',
   });
 
   const handleParamsChange = (newParams: Partial<PhysicsParams>) => {

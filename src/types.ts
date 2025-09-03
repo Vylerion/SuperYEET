@@ -1,6 +1,8 @@
 export type PhysicsEngine = 'ammo' | 'physx';
 
 export type GripType = 'slicks' | 'sport' | 'standard' | 'drift';
+export type TransmissionType = 'automatic' | 'manual';
+export type DrivetrainType = 'fwd' | 'rwd' | 'awd';
 
 export type PhysicsParams = {
   mass: number;
@@ -8,6 +10,8 @@ export type PhysicsParams = {
   suspension: number;
   softness: number;
   grip: GripType;
+  transmission: TransmissionType;
+  drivetrain: DrivetrainType;
 };
 
 export type SelectedPart = {
