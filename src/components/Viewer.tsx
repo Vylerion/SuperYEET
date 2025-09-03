@@ -29,6 +29,7 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
   
   const [loading, setLoading] = useState(false);
   const [model, setModel] = useState<THREE.Group | null>(null);
+  const [engineDamaged, setEngineDamaged] = useState(false);
 
   const sceneRef = useRef<THREE.Scene>();
   const rendererRef = useRef<THREE.WebGLRenderer>();
@@ -41,8 +42,11 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
   const physicsWorldRef = useRef<any>(null);
   const rigidBodiesRef = useRef<THREE.Mesh[]>([]);
   const clockRef = useRef(new THREE.Clock());
+  
+  const engineStateRef = useRef<{ mesh: THREE.Mesh; initialRelativePos: THREE.Vector3; damaged: boolean } | null>(null);
 
-  const { vehicle, vehicleReady, createVehicle, updateVehicle } = useVehicle(ammo);
+
+  const { vehicle, vehicleReady, createVehicle, updateVehicle } = useVehicle(ammo, engineDamaged);
 
   // Notify parent component if PhysX is available
   useEffect(() => {
@@ -125,7 +129,33 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
       if (physicsWorldRef.current && ammo) {
          if (physicsEngine === 'ammo') {
             physicsWorldRef.current.stepSimulation(deltaTime, 10);
-            
+
+            // Check for engine damage
+            if (engineStateRef.current && !engineStateRef.current.damaged) {
+                const chassis = rigidBodiesRef.current.find(b => b.userData.isChassis);
+                const engine = engineStateRef.current.mesh;
+                if(chassis && engine.userData.physicsBody) {
+                    const engineBody = engine.userData.physicsBody;
+                    const motionState = engineBody.getMotionState();
+                    if (motionState) {
+                      const transform = new ammo.btTransform();
+                      motionState.getWorldTransform(transform);
+                      const engineWorldPos = transform.getOrigin();
+
+                      const chassisInverse = new THREE.Matrix4().copy(chassis.matrixWorld).invert();
+                      const currentRelativePos = new THREE.Vector3(engineWorldPos.x(), engineWorldPos.y(), engineWorldPos.z()).applyMatrix4(chassisInverse);
+                      
+                      const distance = currentRelativePos.distanceTo(engineStateRef.current.initialRelativePos);
+                      
+                      if(distance > 0.1) {
+                          setEngineDamaged(true);
+                          engineStateRef.current.damaged = true;
+                          toast({ variant: 'destructive', title: 'Engine Damaged!', description: 'The vehicle has been immobilized.' });
+                      }
+                    }
+                }
+            }
+
             // If vehicle exists, update it
             if(vehicleReady && vehicle) {
                 const tm = vehicle.getChassisWorldTransform();
@@ -148,33 +178,38 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
                         wheelMesh.quaternion.set(wheelQ.x(), wheelQ.y(), wheelQ.z(), wheelQ.w());
                     }
                 }
-            } else { // Fallback for non-vehicle models
-                for(const obj of rigidBodiesRef.current) {
-                  const body = obj.userData.physicsBody;
-                  if (body.getMotionState) { // Is rigid body
-                    const motionState = body.getMotionState();
-                    if (motionState) {
-                      const transform = new ammo.btTransform();
-                      motionState.getWorldTransform(transform);
-                      const pos = transform.getOrigin();
-                      const quat = transform.getRotation();
-                      obj.position.set(pos.x(), pos.y(), pos.z());
-                      obj.quaternion.set(quat.x(), quat.y(), quat.z(), quat.w());
-                    }
-                  } else if(body.get_m_nodes) { // Is soft body
-                      const geometry = obj.geometry;
-                      const positionAttribute = geometry.getAttribute('position');
-                      const softBodyNodes = body.get_m_nodes();
-                      for (let j = 0, jl = softBodyNodes.count(); j < jl; j++) {
-                          const node = softBodyNodes.at(j);
-                          const nodePos = node.get_m_x();
-                          positionAttribute.setXYZ(j, nodePos.x(), nodePos.y(), nodePos.z());
-                      }
-                      positionAttribute.needsUpdate = true;
-                      geometry.computeVertexNormals();
-                  }
-                }
             }
+            
+            // General rigid body update (non-vehicle parts)
+            for(const obj of rigidBodiesRef.current) {
+              // Skip parts handled by vehicle physics
+              if (obj.userData.isChassis || obj.userData.wheelIndex !== undefined) continue;
+
+              const body = obj.userData.physicsBody;
+              if (body.getMotionState) { // Is rigid body
+                const motionState = body.getMotionState();
+                if (motionState) {
+                  const transform = new ammo.btTransform();
+                  motionState.getWorldTransform(transform);
+                  const pos = transform.getOrigin();
+                  const quat = transform.getRotation();
+                  obj.position.set(pos.x(), pos.y(), pos.z());
+                  obj.quaternion.set(quat.x(), quat.y(), quat.z(), quat.w());
+                }
+              } else if(body.get_m_nodes) { // Is soft body
+                  const geometry = obj.geometry;
+                  const positionAttribute = geometry.getAttribute('position');
+                  const softBodyNodes = body.get_m_nodes();
+                  for (let j = 0, jl = softBodyNodes.count(); j < jl; j++) {
+                      const node = softBodyNodes.at(j);
+                      const nodePos = node.get_m_x();
+                      positionAttribute.setXYZ(j, nodePos.x(), nodePos.y(), nodePos.z());
+                  }
+                  positionAttribute.needsUpdate = true;
+                  geometry.computeVertexNormals();
+              }
+            }
+            
          } else if (physicsEngine === 'physx' && physx) {
             physx.stepSimulation(deltaTime);
             for(const obj of rigidBodiesRef.current) {
@@ -220,6 +255,9 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene) return;
+    
+    setEngineDamaged(false);
+    engineStateRef.current = null;
 
     // Cleanup previous physics world
     if (physicsWorldRef.current) {
@@ -233,6 +271,7 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
             delete child.userData.physicsId;
             delete child.userData.isChassis;
             delete child.userData.wheelIndex;
+            delete child.userData.isEngine;
         }
     });
 
@@ -285,9 +324,11 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
   const createPhysicsBodiesForModel = (targetModel: THREE.Group) => {
     if (!physicsWorldRef.current || !targetModel || !ammo) return;
     rigidBodiesRef.current = [];
+    setEngineDamaged(false);
+    engineStateRef.current = null;
 
     // Separate vehicle parts from other parts
-    const vehicleParts: { chassis?: THREE.Mesh, wheels: THREE.Mesh[] } = { wheels: [] };
+    const vehicleParts: { chassis?: THREE.Mesh, wheels: THREE.Mesh[], engine?: THREE.Mesh } = { wheels: [] };
     const otherParts: THREE.Mesh[] = [];
 
     targetModel.traverse((child) => {
@@ -299,37 +340,48 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
         } else if (name.includes('chassis') || name.includes('body')) {
             if (!vehicleParts.chassis) vehicleParts.chassis = mesh;
             else otherParts.push(mesh);
+        } else if (name.includes('engine')) {
+            if (!vehicleParts.engine) vehicleParts.engine = mesh;
+            else otherParts.push(mesh);
         } else {
             otherParts.push(mesh);
         }
       }
     });
+    
+    // Create vehicle if we have the parts
+    if (physicsEngine === 'ammo' && createVehicle && vehicleParts.chassis && vehicleParts.wheels.length >= 2) {
+      createVehicle(physicsWorldRef.current, vehicleParts.chassis, vehicleParts.wheels, physicsParams);
+      rigidBodiesRef.current.push(vehicleParts.chassis);
+      rigidBodiesRef.current.push(...vehicleParts.wheels);
 
-    // If not enough parts for a vehicle, treat all as regular rigid bodies
-    if (physicsEngine !== 'ammo' || !createVehicle || !vehicleParts.chassis || vehicleParts.wheels.length < 2) {
+      if (vehicleParts.engine) {
+          const engineMass = 50; // Give engine a fixed mass
+          createGenericPhysicsBodies([vehicleParts.engine], engineMass);
+          vehicleParts.engine.userData.isEngine = true;
+          
+          // Store engine's initial position relative to chassis
+          const chassisInverse = new THREE.Matrix4().copy(vehicleParts.chassis.matrixWorld).invert();
+          const initialRelativePos = vehicleParts.engine.position.clone().applyMatrix4(chassisInverse);
+          engineStateRef.current = { mesh: vehicleParts.engine, initialRelativePos, damaged: false };
+      }
+      // Create physics for any remaining parts
+      createGenericPhysicsBodies(otherParts);
+
+    } else { // If not a full vehicle, treat everything as a generic body
       if (vehicleParts.chassis) otherParts.push(vehicleParts.chassis);
+      if (vehicleParts.engine) otherParts.push(vehicleParts.engine);
       otherParts.push(...vehicleParts.wheels);
       createGenericPhysicsBodies(otherParts);
-      return;
     }
-
-    // We have a vehicle!
-    createVehicle(physicsWorldRef.current, vehicleParts.chassis, vehicleParts.wheels, physicsParams);
-    
-    // Add the chassis and wheel meshes to rigidbodies for tracking
-    rigidBodiesRef.current.push(vehicleParts.chassis);
-    rigidBodiesRef.current.push(...vehicleParts.wheels);
-
-    // Create physics for any remaining parts
-    createGenericPhysicsBodies(otherParts);
   }
 
-  const createGenericPhysicsBodies = (meshes: THREE.Mesh[]) => {
+  const createGenericPhysicsBodies = (meshes: THREE.Mesh[], overrideMass?: number) => {
       if (!physicsWorldRef.current) return;
 
       for(const mesh of meshes) {
         const name = mesh.name.toLowerCase();
-        const mass = physicsParams.mass; // Generic mass for other parts
+        const mass = overrideMass !== undefined ? overrideMass : physicsParams.mass; // Generic mass for other parts
 
         if (physicsEngine === 'physx' && physx) {
             const worldPos = new THREE.Vector3();
@@ -485,13 +537,15 @@ const Viewer: FC<ViewerProps> = ({ file, physicsEngine, physicsParams, vehicleCo
             else if (part.userData.wheelIndex !== undefined) type = 'wheel';
             else if (name.toLowerCase().startsWith('soft')) type = 'soft';
             else if (name.toLowerCase().includes('door')) type = 'door';
+            else if (part.userData.isEngine) type = 'engine';
             else if (part.userData.physicsBody || part.userData.physicsId !== undefined) type = 'rigid';
             
             const body = part.userData.physicsBody;
             let mass = 0;
             if(physicsEngine === 'ammo' && ammo) {
-              if (vehicleReady && vehicle && type === 'chassis') {
+              if (vehicleReady && vehicle && (type === 'chassis' || type === 'wheel')) {
                  mass = vehicle.getRigidBody().getMass();
+                 if(type === 'wheel') mass = 0; // Wheels don't have separate mass in this sim
               } else if(body) {
                 mass = body.getInvMass ? (body.getInvMass() === 0 ? 0 : 1/body.getInvMass()) : body.getTotalMass();
               }

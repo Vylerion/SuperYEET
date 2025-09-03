@@ -16,7 +16,7 @@ const GRIP_MAP: Record<GripType, number> = {
   drift: 0.6
 };
 
-export function useVehicle(ammo: any) {
+export function useVehicle(ammo: any, engineDamaged: boolean) {
   const [vehicle, setVehicle] = useState<any>(null);
   const [vehicleReady, setVehicleReady] = useState(false);
   
@@ -106,7 +106,7 @@ export function useVehicle(ammo: any) {
     }
     setCurrentSteering(newSteering);
 
-    const engineForce = throttle * power;
+    const engineForce = engineDamaged ? 0 : throttle * power;
     const brakeForce = brake * power * 0.5;
 
     // Apply forces based on drivetrain
@@ -120,8 +120,10 @@ export function useVehicle(ammo: any) {
         const wheelInfo = vehicle.getWheelInfo(i);
         const isFront = wheelInfo.get_m_bIsFrontWheel();
 
-        // Steering on front wheels
-        vehicle.setSteeringValue(newSteering, isFront ? i : -1);
+        // Steering on front wheels only
+        if (isFront) {
+            vehicle.setSteeringValue(newSteering, i);
+        }
         
         // Drivetrain
         if (isFront && applyToFront) {
@@ -141,7 +143,7 @@ export function useVehicle(ammo: any) {
         wheelInfo.set_m_suspensionStiffness(suspension);
         wheelInfo.set_m_frictionSlip(GRIP_MAP[grip] * (handbrake > 0 && !isFront ? 0.3 : 1));
     }
-  }, [vehicle, vehicleReady, currentSteering]);
+  }, [vehicle, vehicleReady, currentSteering, engineDamaged]);
   
   return { vehicle, vehicleReady, createVehicle, updateVehicle };
 }
