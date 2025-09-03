@@ -22,15 +22,23 @@ To get the most out of ModelPhys, your `.glb` models should follow a few naming 
 
 ### Vehicle Physics (Ammo.js Only)
 
-For the vehicle simulation to work, the application needs to identify the main body and the wheels of the car. Name your meshes accordingly:
+For the vehicle simulation to work, the application needs to identify the main body, wheels, and engine. Name your meshes accordingly within your 3D modeling software before exporting to `.glb`.
 
 -   **Chassis**: The main body of the vehicle should contain `chassis` or `body` in its name (e.g., `car_chassis`, `truck_body`). The first mesh found with this name will be treated as the main vehicle body.
 -   **Wheels**: Any mesh with `wheel` in its name will be treated as a wheel (e.g., `wheel_front_left`, `rear_wheel_right`). The application will automatically detect their positions relative to the chassis and set up the suspension and drive system.
+-   **Engine**: A part named with `engine` (e.g., `car_engine`) will be monitored for damage. If it is displaced from its starting position due to a collision, the vehicle will be immobilized.
+
+### Detachable & Breakable Parts (Ammo.js Only)
+
+You can define parts that will break off the vehicle when they sustain a large enough impact. These are attached with constraints that have a breaking threshold.
+
+-   **Detachable Parts**: Meshes with names containing `door`, `bumper`, or `hood` will be attached to the chassis and can break off. (e.g., `door_left`, `front_bumper`).
+-   **Breakable Glass**: Meshes with `glass` in their name (e.g., `windshield_glass`) are treated similarly but have a lower breaking threshold, making them more fragile.
 
 ### Other Physics Types
 
 -   **Soft Bodies (Ammo.js only)**: To create a soft body (a deformable object), prefix the mesh name with `soft_`. For example, a mesh named `soft_cushion` will be simulated as a soft body that responds to the "Soft Body Hardness" slider.
--   **Rigid Bodies**: Any other mesh in your model that isn't part of a vehicle will be treated as a standard rigid body. It will collide with other objects and fall according to gravity.
+-   **Rigid Bodies**: Any other mesh in your model that isn't part of a vehicle or a soft body will be treated as a standard rigid body. It will collide with other objects and fall according to gravity.
 
 ## Running Locally
 
