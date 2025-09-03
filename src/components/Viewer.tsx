@@ -11,7 +11,7 @@ import { useVehicle } from '@/hooks/useVehicle';
 import { useConstraints } from '@/hooks/useConstraints';
 import type { PhysicsEngine, PhysicsParams, SelectedPart, VehicleControls } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, Map } from 'lucide-react';
 
 interface ViewerProps {
   mapFile: File | null;
@@ -36,7 +36,7 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
   const mountRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
   
-  const { ammo, error: ammoError, isLoaded: ammoLoaded } = useAmmo();
+  const { ammo, error: ammoError } = useAmmo();
   const { physx, isAvailable: physxIsAvailable, error: physxError } = usePhysX();
   
   const [loading, setLoading] = useState<{map: boolean, vehicle: boolean}>({map: false, vehicle: false});
@@ -672,9 +672,8 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
     };
   }, [mapModel, vehicleModel, onPartSelect, physicsEngine, physicsParams.mass, vehicle, vehicleReady, ammo, physx]);
   
-  const engineInitializing = (physicsEngine === 'ammo' && !ammoLoaded && !ammoError) || (physicsEngine === 'physx' && physxIsAvailable === null && !physxError);
-  const showLoadingOverlay = loading.map || loading.vehicle || (engineInitializing && !mapFile);
-  const showInitialMessage = !mapFile && !loading.map && !engineInitializing;
+  const showLoadingOverlay = loading.map || loading.vehicle;
+  const showInitialMessage = !mapFile && !loading.map;
   const showAmmoError = physicsEngine === 'ammo' && ammoError;
 
   return (
@@ -694,15 +693,15 @@ const Viewer: FC<ViewerProps> = ({ mapFile, vehicleFile, physicsEngine, physicsP
                 </>
             ) : showInitialMessage ? (
                  <>
-                    <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" className="text-muted-foreground/50 mx-auto"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-                    <p className="text-lg font-semibold text-muted-foreground">Please select a map file to begin</p>
-                    <p className="text-sm text-muted-foreground">Use the left panel to load a .glb map file. Afterwards, you will be able to load a vehicle.</p>
+                    <Map className="w-16 h-16 text-muted-foreground/50 mx-auto" />
+                    <h3 className="text-xl font-semibold text-muted-foreground">Load a Map to Begin</h3>
+                    <p className="text-sm text-muted-foreground">Use the panel on the left to load a .glb map file. Once the map is loaded, you will be able to load a vehicle.</p>
                  </>
             ) : (
                 <>
                     <Skeleton className="w-64 h-40 mx-auto" />
                     <p className="text-lg font-semibold text-muted-foreground animate-pulse">
-                        {loading.map ? 'Loading map...' : loading.vehicle ? 'Loading vehicle...' : 'Initializing physics engine...'}
+                        {loading.map ? 'Loading map...' : 'Loading vehicle...'}
                     </p>
                 </>
             )}
