@@ -1,7 +1,7 @@
 'use client';
 
-import type { FC, useState } from 'react';
-import React from 'react';
+import type { FC } from 'react';
+import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -39,7 +39,7 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
   onCameraModeChange,
   isVehicleLoaded,
 }) => {
-  const [isSheetOpen, setIsSheetOpen] = React.useState(false);
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
 
   const handleSliderChange = (key: keyof PhysicsParams) => (value: number[]) => {
     onParamsChange({ [key]: value[0] });
@@ -152,7 +152,7 @@ const ControlsPanel: FC<ControlsPanelProps> = ({
                 </div>
                 <div>
                     <RadioGroupItem value="standard" id="standard" className="peer sr-only" />
-                    <Label htmlFor="standard" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 hover:bg-accent hovertext-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
+                    <Label htmlFor="standard" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-2 hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
                         Standard
                     </Label>
                 </div>
