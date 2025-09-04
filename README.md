@@ -117,4 +117,3 @@ The application will be available at [http://localhost:9002](http://localhost:90
 7.  **Controls Update**: Moving the "Mass" slider affects how the object behaves in the simulation (e.g., a higher mass makes it harder to push).
 8.  **PhysX Fallback**: If PhysX is not built and provided in `public/physx`, the engine switch is hidden, and the app runs on Ammo.js.
 9.  **(Optional) PhysX Toggle**: If PhysX is available, a toggle switch appears in the Controls panel, allowing the user to switch between Ammo.js and PhysX.
-# SuperYEET
